@@ -1198,3 +1198,104 @@ input { font: inherit; }
 .shop-soon { padding: 10px 14px; border-radius: 14px; text-align: center; font-size: 13.5px; font-weight: 800; background: rgba(255,201,64,0.16); border: 1px dashed rgba(255,201,64,0.6); color: var(--sun-2); }
 .pack:disabled { opacity: 0.75; }
 .pack:disabled .price { background: rgba(255,244,222,0.18); color: var(--cream); box-shadow: none; }
+
+/* Trailhead: leave the live landscape visible and keep Run separate from scrolling updates. */
+.title {
+  --trail-line: rgba(255, 224, 138, .24);
+  --trail-edge: rgba(25, 19, 13, .94);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(8px, 1.8dvh, 18px);
+  padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
+  background: linear-gradient(180deg, #21150ecc, transparent 26%, transparent 42%, #24180c93 64%, #1a120bf5);
+}
+.title .title-actions { gap: clamp(4px, 1.5vw, 8px); }
+.title .icon-btn, .title .install-pill { height: clamp(44px, 11vw, 52px); border-radius: 12px; }
+.title .icon-btn { width: clamp(44px, 11vw, 52px); font-size: 21px; }
+.title .install-pill { min-width: 44px; padding-inline: 11px; }
+.title .logo { align-self: center; margin: 0; min-width: 0; }
+.title .logo h1 { font-size: clamp(50px, min(17vw, 12dvh), 118px); }
+.title .logo .sub {
+  margin-top: 7px; padding: 5px 11px; border-radius: 5px;
+  font-size: clamp(12px, min(3.3vw, 2.45dvh), 18px); border: 1px solid var(--trail-line);
+}
+.title .title-bottom {
+  display: grid; grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 8px; width: min(100%, 520px); max-width: none; max-height: 61dvh;
+  min-height: 0; margin: 0 auto; align-self: end; overflow: visible;
+}
+.trail-brief {
+  display: flex; flex-direction: column; min-height: 0; min-width: 0; gap: 7px; padding: 4px 3px 6px;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  scrollbar-width: thin; scrollbar-color: #b78b43 transparent;
+}
+.trail-brief > * { flex-shrink: 0; }
+.trail-brief :is(.prize-ribbon, .week-chip, .derby-card) {
+  border-radius: 10px; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+/* Fit both the park name and the full prize label in the Kiswahili layout. */
+.trail-brief .week-chip { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px; }
+.trail-brief .week-chip small { font-size: 10px; letter-spacing: .06em; line-height: 1.2; }
+.trail-brief .week-chip .go { display: block; min-width: 0; white-space: normal; text-align: right; line-height: 1.2; }
+.trail-brief .week-chip .go b { white-space: nowrap; font-size: 15px; }
+.trail-brief .week-chip .go .seed { margin-inline-start: 4px; vertical-align: middle; }
+.trail-brief .title-meta { gap: 6px; justify-content: flex-start; }
+.trail-brief .title-meta .best-line { text-align: left; }
+.trail-brief .invite-chip { margin-inline-start: auto; }
+.trail-launch {
+  display: grid; min-width: 0; gap: 8px; padding: 9px;
+  border: 1px solid var(--trail-line); border-radius: 16px;
+  background: linear-gradient(145deg, #38291cee, var(--trail-edge)); box-shadow: 0 8px 22px #110c0580;
+}
+.title .trail-launch .start-chip {
+  min-height: 44px; padding: 5px 9px; gap: 9px; background: #fff4de0b;
+  border: 1px solid var(--trail-line); border-radius: 8px;
+  box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.trail-launch .start-chip .flag { font-size: 23px; }
+.trail-launch .start-chip small { font-size: 9px; letter-spacing: .12em; }
+.trail-launch .start-chip b { font-size: clamp(13px, 4vw, 18px); }
+.trail-launch .start-chip .go { font-size: 12px; }
+.trail-run-row { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: stretch; gap: 8px; }
+.title .trail-run-row .btn {
+  min-width: 0; min-height: 54px; padding: 5px 7px; border-radius: 9px; line-height: 1.1;
+  white-space: normal; text-wrap: balance;
+}
+.title .trail-run-row .play-btn { --ink: #1d1710; animation: none; font-size: clamp(22px, 6vw, 28px); }
+.title .trail-run-row .daily-btn {
+  --c1: #413421; --c2: #2e251a; font-family: var(--body); font-size: clamp(12px, 3.8vw, 16px);
+  font-weight: 900; letter-spacing: 0; border: 1px solid var(--trail-line); backdrop-filter: none;
+}
+.title .nav-row { gap: 6px; }
+.title .nav-btn {
+  min-width: 0; min-height: 49px; justify-content: center; gap: 3px; padding: 5px 2px; border-radius: 9px;
+  background: var(--trail-edge); border: 1px solid var(--trail-line); line-height: 1.15;
+  font-size: clamp(10px, 3.2vw, 12px); letter-spacing: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.title .nav-btn .ico { font-size: 20px; }
+.title button:focus-visible, .title a:focus-visible, .hud button:focus-visible, .over button:focus-visible {
+  outline: 2px solid #fff0b0; outline-offset: 2px;
+}
+.hud .score { text-shadow: 0 3px 0 #2b1a0e, 0 1px 12px #160c06; }
+.hud .dist { padding: 3px 8px; border-radius: 6px; background: #21170ce8; border: 1px solid var(--line); }
+.over .panel.card { border-color: #f9cc6755; background: linear-gradient(160deg, #3e2d20f7, #231810fa 62%); }
+.over .big-score { color: #ffe6a0; }
+
+@media (orientation: portrait) and (max-height: 680px) {
+  .title { gap: 6px; padding-block: calc(8px + var(--safe-t)) calc(8px + var(--safe-b)); }
+  .title .title-top .chips { gap: 4px; }
+  .title .title-top .chip { font-size: 13px; padding-block: 4px; }
+  .title .title-bottom { max-height: 59dvh; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .title { grid-template-columns: minmax(0, 1fr) minmax(230px, min(52vw, 480px)); grid-template-rows: auto minmax(0, 1fr); }
+  .title .logo { justify-self: center; }
+  .title .logo h1 { font-size: clamp(44px, 9.5vw, 94px); }
+  .title .title-bottom { align-self: end; max-height: 100%; margin: 0; width: 100%; overflow: visible; }
+  .title .trail-run-row .btn { min-height: 45px; }
+  .title .nav-btn { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .title, .title .logo, .title-bottom, .title .install-pill, .trail-brief *,
+  .trail-brief .prize-ribbon::after { animation: none !important; }
+}

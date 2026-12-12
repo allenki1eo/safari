@@ -8,7 +8,7 @@ import { UI } from './ui/ui.js';
 import { bindInput } from './game/input.js';
 import { audio } from './game/audio.js';
 import { save } from './data/save.js';
-import { refreshNotifications } from './ui/notify.js';
+import { NOTIFICATION_PREF_KEY, refreshNotifications } from './ui/notify.js';
 
 const canvas = document.getElementById('scene');
 const game = new Game(canvas);
@@ -48,9 +48,14 @@ requestAnimationFrame(() =>
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then(refreshNotifications).catch(() => {});
+    navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(refreshNotifications).catch(() => {});
   });
 }
+
+window.addEventListener('online', refreshNotifications);
+window.addEventListener('storage', (e) => {
+  if (e.key === NOTIFICATION_PREF_KEY) refreshNotifications();
+});
 
 // handy for debugging from the console
 window.__kimbia = { game, ui, save };
