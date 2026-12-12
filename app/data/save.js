@@ -256,13 +256,15 @@ export function dailyDue(now = new Date()) {
   return dailyState(now).due;
 }
 
+export const dailyReward = (day) => 50 * day + (day === 7 ? 500 : 0);
+
 export function claimDaily(now = new Date()) {
   const { today, due, continued } = dailyState(now);
   if (!due) return null;
   save.streak = continued ? Math.min(7, (save.streak || 0) + 1) : 1;
   save.dailyDay = today;
   save.lastDaily = utcDay(now); // older builds on another device still read this
-  const reward = 50 * save.streak + (save.streak === 7 ? 500 : 0);
+  const reward = dailyReward(save.streak);
   save.seeds += reward;
   persist();
   return { streak: save.streak, reward };

@@ -489,6 +489,7 @@ export class World {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.fireflyMat = bend(new THREE.PointsMaterial({ color: 0xd8ff6a, size: 0.22, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.glowColor = new THREE.Color(0xd8ff6a);
     this.fireflies = new THREE.Points(g, this.fireflyMat);
     this.fireflies.frustumCulled = false;
     this.scene.add(this.fireflies);
@@ -675,7 +676,10 @@ export class World {
     this.scene.fog.near = near;
     this.scene.fog.far = far;
     this.starMat.opacity = P.night * (1 - fogAmt);
-    this.fireflyMat.opacity = P.night * 0.9;
+    // Sunlit motes give way to fireflies in the same particle buffer.
+    this.fireflyMat.color.setHex(0xffdc84).lerp(this.glowColor, P.night);
+    this.fireflyMat.size = 0.075 + P.night * 0.145;
+    this.fireflyMat.opacity = P.night * 0.9 + (1 - P.night) * (1 - fogAmt) * 0.24;
 
     const hill = this.mixColor(this.tmp2, 'hill', m);
     this.hillMat.color.copy(P.fog).lerp(hill, 0.55);
@@ -810,7 +814,7 @@ export class World {
       if (c.position.x > 600) c.position.x = -600;
     }
 
-    if (this.palette.night > 0.01) {
+    if (this.fireflyMat.opacity > 0.01) {
       const pos = this.fireflies.geometry.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         let z = pos.getZ(i) + dt * 6;

@@ -1311,3 +1311,97 @@ input { font: inherit; }
   .title, .title .logo, .title-bottom, .title .install-pill, .trail-brief *,
   .trail-brief .prize-ribbon::after { animation: none !important; }
 }
+
+/* Runner showcase and field notes */
+.select.scrim-bottom {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px;
+  background: linear-gradient(#102e38a8, transparent 20%, transparent 48%, #0b241ed9);
+}
+.select .sheet-head { margin: 0; min-width: 0; }
+.select .sheet-head h2 { font-size: clamp(19px, 5vw, 28px); }
+.runner-stage { display: flex; align-items: flex-end; justify-content: space-between; min-height: 0; }
+.runner-stage button {
+  min-height: 44px; padding: 0 12px; background: #092f30e8; color: #fff5da; font-weight: 900;
+  border: 1px solid #fff3c795; border-radius: 12px; box-shadow: 0 3px 0 #0f241c66;
+}
+.runner-stage [aria-pressed=true] { background: #ffdc76; color: #11342f; }
+.select .select-card, .pause-wrap .modal, .sunrise.modal, .over .panel.card {
+  background: radial-gradient(ellipse at 10% 0, #22554a, transparent 62%), linear-gradient(145deg,#103632,#081e20);
+  border: 1px solid #efd18b99; border-radius: 20px; box-shadow: 0 8px 26px #071c2080;
+}
+.select .select-card {
+  display: flex; flex-direction: column; justify-self: center; width: min(100%, 460px);
+  max-height: 51dvh; padding: 14px 12px 12px; min-width: 0; text-align: left; animation: none;
+}
+.runner-info { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; }
+.runner-heading, .pause-stats { display: flex; justify-content: space-between; align-items: center; }
+.runner-heading h2 { font-size: 32px; line-height: 1.1; }
+.runner-heading span, .pause-stats span { background: #001d2099; padding: 5px 10px; font-weight: 900; color: #acedd5; border-radius: 9px; font-size: 13px; }
+.select-card .role, .finish-line { margin-top: 4px; color: #ffe49a; font-weight: 900; font-size: 12px; letter-spacing: .08em; }
+.select-card p { display: block; max-width: none; margin: 5px 0; }
+.select-card .perk-badge { max-width: none; background: #061d2099; border-color: #83d7bc55; margin: 8px 0; padding: 7px 9px; border-radius: 10px; }
+.select-card .outfit-line { margin: 0 0 6px; }
+.select-card .outfits { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; }
+.select-card .outfits button { padding: 3px 1px; border-radius: 8px; font-size: 11px; min-width: 0; white-space: normal; line-height: 1.12; overflow-wrap: anywhere; }
+.select-card .select-nav { padding-top: 8px; border-top: 1px solid #8ecbb54d; flex: none; gap: 8px; }
+.select-card .select-nav button { border-radius: 12px; }
+.select-card .select-nav .btn { padding: 0 5px; font-size: clamp(14px, 4.2vw, 18px); }
+.select button:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+@media (min-aspect-ratio: 6/5) {
+  .select.scrim-bottom { grid-template-columns: 1fr min(49%, 430px); grid-template-rows: auto minmax(0,1fr); }
+  .select .select-card { grid-area: 1 / 2 / 3 / 3; max-height: 100%; align-self: center; }
+  .runner-stage { grid-area: 2 / 1; }
+}
+.pause-stats { gap: 8px; margin-top: 8px; }
+.pause-stats span { flex: 1; }
+.pause-stats b { color: #fff; margin-left: 4px; }
+.sunrise-art {
+  height: 90px; margin: -19px -20px 12px; position: relative; overflow: hidden;
+  background: radial-gradient(circle at 50% 85%,#fff9cf 0 33px,#ffda7180 34px,transparent 68px),
+    linear-gradient(#945477,#ff9860 60%,#ffd263);
+}
+.sunrise-art::before, .sunrise-art::after {
+  content: ''; position: absolute; inset: 0;
+  clip-path: polygon(0 44%, 14% 63%, 27% 58%, 47% 88%, 68% 79%, 89% 43%, 100% 55%, 100% 100%, 0 100%);
+  background: #854752;
+}
+.sunrise-art::after { background: #17453d; transform: scaleX(-1) translateY(13px); }
+.sunrise .daily-days { gap: 4px; }
+.sunrise .daily-days div { font-size: 10px; font-weight: 800; border-radius: 8px; }
+.sunrise .daily-days .on { background: #285d50; color: #ddffeb; }
+.sunrise .daily-days [aria-current] { background: #ffda72; color: #34210b; outline: 2px solid #fff0b4; }
+.over .caught { color: #fff4d4; font-weight: 900; letter-spacing: .06em; }
+.over .finish-line { margin: 12px 0 0; text-transform: uppercase; }
+.over .stat { border-radius: 10px; background: #051b20a6; }
+.over .stat-grid { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.over .stat span { letter-spacing: 0; overflow-wrap: anywhere; }
+.over .stat b { font-size: clamp(15px, 4.6vw, 22px); }
+.over .over-actions { background: linear-gradient(transparent,#081e20 14%); }
+@media (max-width: 380px) {
+  .over .over-actions .btn { font-size: 16px; padding-inline: 3px; }
+  .select.scrim-bottom { padding-inline: 10px; }
+  .runner-heading h2 { font-size: 26px; }
+  .select-card .outfits button { padding: 4px 6px; }
+}
+@media (max-height: 680px) {
+  .select .select-card { padding: 10px 10px 8px; }
+  .runner-heading h2 { font-size: 24px; }
+  .select-card p { font-size: 12px; line-height: 1.2; }
+  .select-card .perk-badge { margin: 5px 0; padding: 4px 7px; }
+  .select-card .outfits { margin-bottom: 2px; }
+  .select-card .outfits button { min-height: 38px; }
+  .select-card .select-nav { padding-top: 5px; }
+}
+@media (max-width: 390px) {
+  .pause-wrap .row2 .btn { font: 800 13px/1.25 var(--body, sans-serif); white-space: normal; padding: 4px; }
+  .over .stat-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .over .stat { padding: 6px 2px; }
+}
+@media (max-height: 660px) {
+  .pause-wrap .stack { margin-top: 10px; gap: 9px; }
+  .pause-wrap .stack .btn { min-height: 44px; }
+  .select-card .outfit-line { font-size: 11px; }
+}
+@media (max-width: 360px) {
+  .over .over-actions { grid-template-columns: 1fr 54px 54px; }
+}

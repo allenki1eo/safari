@@ -8,7 +8,7 @@ import { ago, describe, fetchInbox, markInboxRead, unreadCount } from './inbox.j
 import { NAME_ATTRS, bindNameField, clampName } from './namefield.js';
 import { REGIONS, COUNTRIES } from '../data/regions.js';
 import {
-  save, persist, ensureMissions, checkMissions, claimMissionSet, multiplier, claimDaily, dailyDue, hasProgress,
+  save, persist, ensureMissions, checkMissions, claimMissionSet, multiplier, claimDaily, dailyReward, dailyDue, hasProgress,
   collectMission, skipMission, skipCost, setBonus, missionSetReady, uncollected,
 } from '../data/save.js';
 import { audio } from '../game/audio.js';
@@ -179,6 +179,8 @@ export class UI {
 
   /* ---------------------------------------------------------- plumbing */
   show(el) {
+    this.stageObserver?.disconnect();
+    this.stageObserver = null;
     const old = this.screen;
     if (old) {
       old.classList.add('leaving');
@@ -828,7 +830,10 @@ export class UI {
       <div class="screen modal-wrap pause-wrap">
         <div class="panel modal">
           <h2>${t('Paused')}</h2>
-          <div class="muted">${t('Fisi is waiting… catch your breath.')}</div>
+          <div class="pause-stats">
+            <span>${t('Distance')} <b>${fmt(Math.floor(this.game.D))}m</b></span>
+            <span>${t('Seeds')} <b>${fmt(this.game.seeds)}</b></span>
+          </div>
           <div class="mission-mini" style="margin-top:16px">
             ${ms.map((m) => `<div><span class="tick ${m.done ? 'done' : ''}">${m.done ? '✓' : ''}</span>${esc(missionText(m))}</div>`).join('')}
           </div>
@@ -1003,6 +1008,7 @@ export class UI {
         <div class="panel card">
           <div class="caught">${run.finished ? t("🏁 You finished today's run!") : run.caught ? t('🐾 Fisi caught you!') : t('💥 Ouch!')}</div>
           ${this.shareCardHtml(run)}
+          <div class="finish-line">${esc(RUNNERS.find(r => r.id === run.runner)?.name ?? '')} · ${esc(reg.name)} · <span aria-label="${t('Run time')}">${Math.floor(run.duration / 60)}:${String(run.duration % 60).padStart(2, '0')}</span></div>
           <div class="big-score">${fmt(run.score)}</div>
           ${newBest ? `<div class="new-best">${t('★ NEW BEST ★')}</div>` : `<div class="muted">${t('Best {n}', { n: fmt(save.best) })}</div>`}
           ${beatChallenge ? `<div class="challenge" style="margin-top:12px;justify-content:center">🏆 ${t('You beat')} <b>&nbsp;${esc(this.challenge.name)}</b>!</div>` : ''}
@@ -1391,7 +1397,6 @@ export class UI {
     if (!root.isConnected || this.postedRunId === this.game.runId) return;
     this.lastTop = top;
     this.paintBoard(root, top, null, error, run, ask);
-    if (ask) root.querySelector('[data-lb-name]')?.focus();
   }
 
   /**
@@ -2079,9 +2084,11 @@ export class UI {
 
   runners() {
     this.game.toMenu('select');
-    const render = () => {
+    this.selIdx = Math.max(0, RUNNERS.findIndex((r) => r.id === save.runner));
+    const render = (scroll = 0) => {
       const r = RUNNERS[this.selIdx];
       this.game.setRunner(r.id);
+      this.game.runner.root.rotation.y = this.game.previewAngle;
       const owned = save.owned.includes(r.id);
       const selected = save.runner === r.id;
       const outfit = wearable(save.side).find((o) => o.id === outfitId(save.outfit)) ?? OUTFITS[0];
@@ -2092,15 +2099,23 @@ export class UI {
             <h2>${t('Runners')}</h2>
             <div class="chip"><span class="seed"></span><span>${fmt(save.seeds)}</span></div>
           </div>
+          <div class="runner-stage">
+            <button data-act="turn" data-click>↻ ${t('Turn')}</button>
+            <button data-act="sprint" data-click aria-pressed="${this.game.previewSprint}">${t(this.game.previewSprint ? 'Stand' : 'Sprint')}</button>
+          </div>
           <div class="panel select-card">
-            <div class="dots">${RUNNERS.map((_, i) => `<i class="${i === this.selIdx ? 'on' : ''}"></i>`).join('')}</div>
-            <div class="role">${r.country ? `${COUNTRIES[r.country].flag} ` : ''}${esc(r.title)}</div>
-            <h2>${esc(r.name)}</h2>
-            <p>${esc(r.bio)}</p>
-            ${r.perk ? `<div class="perk-badge"><span class="pi">${r.perk.icon}</span><span><b>${esc(t(r.perk.name))}</b><small>${esc(t(r.perk.desc))}</small></span></div>` : ''}
-            <div class="outfit-line">${esc(outfit.line)}</div>
-            <div class="outfits" role="listbox" aria-label="${t('Outfit')}">
-              ${wearable(save.side).map((o) => `<button type="button" class="${o.id === outfit.id ? 'on' : ''} ${o.limited ? `limited ${o.limited}` : ''}" data-outfit="${o.id}" aria-label="${esc(o.line)}">${esc(o.name)}</button>`).join('')}
+            <div class="runner-info">
+              <div class="runner-heading">
+                <h2 aria-live="polite">${esc(r.name)}</h2>
+                <span>${this.selIdx + 1} / ${RUNNERS.length}</span>
+              </div>
+              <div class="role">${r.country ? `${COUNTRIES[r.country].flag} ` : ''}${esc(r.title)}</div>
+              <p>${esc(r.bio)}</p>
+              ${r.perk ? `<div class="perk-badge"><span class="pi">${r.perk.icon}</span><span><b>${esc(t(r.perk.name))}</b><small>${esc(t(r.perk.desc))}</small></span></div>` : ''}
+              <div class="outfit-line">${esc(outfit.line)}</div>
+              <div class="outfits" role="group" aria-label="${t('Outfit')}">
+                ${wearable(save.side).map((o) => `<button type="button" class="${o.id === outfit.id ? 'on' : ''} ${o.limited ? `limited ${o.limited}` : ''}" data-outfit="${o.id}" aria-pressed="${o.id === outfit.id}" aria-label="${esc(o.name)} · ${esc(o.line)}">${esc(o.name)}</button>`).join('')}
+              </div>
             </div>
             <div class="select-nav">
               <button class="arrow" data-act="prev" aria-label="${t('Previous')}">‹</button>
@@ -2117,7 +2132,19 @@ export class UI {
           this.game.setRunner(save.runner);
           return this.title();
         }
+        if (act === 'turn') {
+          this.game.previewAngle += Math.PI / 2;
+          return;
+        }
+        if (act === 'sprint') {
+          const button = e.target.closest('button');
+          this.game.previewSprint = !this.game.previewSprint;
+          button.setAttribute('aria-pressed', String(this.game.previewSprint));
+          button.textContent = t(this.game.previewSprint ? 'Stand' : 'Sprint');
+          return;
+        }
         if (act === 'prev' || act === 'next') {
+          this.game.previewAngle = 0;
           this.selIdx = (this.selIdx + (act === 'next' ? 1 : -1) + RUNNERS.length) % RUNNERS.length;
           audio.click();
           return render();
@@ -2141,22 +2168,35 @@ export class UI {
           save.outfit = outfitId(outfitBtn.dataset.outfit);
           persist();
           audio.click();
-          render();
+          render(el.querySelector('.runner-info').scrollTop);
         }
       });
-      // swipe between runners
-      let sx = null;
-      el.addEventListener('touchstart', (e) => (sx = e.touches[0].clientX), { passive: true });
+      // A vertical swipe scrolls the details on small screens.
+      let sx = null, sy = 0;
+      el.addEventListener('touchstart', (e) => {
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+      }, { passive: true });
       el.addEventListener('touchend', (e) => {
         if (sx == null) return;
         const dx = e.changedTouches[0].clientX - sx;
         sx = null;
-        if (Math.abs(dx) > 50) {
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.changedTouches[0].clientY - sy)) {
+          this.game.previewAngle = 0;
           this.selIdx = (this.selIdx + (dx < 0 ? 1 : -1) + RUNNERS.length) % RUNNERS.length;
           render();
         }
       });
       this.show(el);
+      el.querySelector('.runner-info').scrollTop = scroll;
+      const stage = el.querySelector('.runner-stage');
+      const frame = () => {
+        if (this.screen === el) this.game.frameRunner(stage.getBoundingClientRect());
+      };
+      frame();
+      this.stageObserver = new ResizeObserver(frame);
+      this.stageObserver.observe(stage);
+      this.stageObserver.observe(el);
     };
     render();
   }
@@ -2986,12 +3026,12 @@ export class UI {
     if (!d) return;
     const el = $(`
       <div class="screen modal-wrap scrim-full">
-        <div class="panel modal">
-          <div style="font-size:56px">🌅</div>
+        <div class="panel modal sunrise">
+          <div class="sunrise-art" aria-hidden="true"></div>
           <h2>${t('Jambo! Day {n}', { n: d.streak })}</h2>
           <div class="muted">${t('The savanna rewards those who return.')}</div>
           <div class="daily-days">
-            ${Array.from({ length: 7 }, (_, i) => `<div class="${i < d.streak ? 'on' : ''}"><span>${t('Day {n}', { n: i + 1 })}</span><b>${i === 6 ? '🎁' : 50 * (i + 1)}</b></div>`).join('')}
+            ${Array.from({ length: 7 }, (_, i) => `<div class="${i < d.streak ? 'on' : ''}" ${i + 1 === d.streak ? 'aria-current="step"' : ''}><span>${t('Day {n}', { n: i + 1 })}</span><b>${dailyReward(i + 1)}</b></div>`).join('')}
           </div>
           <div style="display:flex;align-items:center;justify-content:center;gap:10px;font-family:var(--display);font-size:34px;color:var(--sun-2)"><span class="seed lg"></span>+${fmt(d.reward)}</div>
           <div class="stack"><button class="btn big" data-act="ok" data-click>Asante!</button></div>
