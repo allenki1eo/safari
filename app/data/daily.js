@@ -71,7 +71,7 @@ export const periodEnd = (kind, period) => darDayEnd(periodDays(kind, period)[1]
 
 /** A fresh route key for one run (every run deals a new layout); challenges pass theirs on. */
 export function newRoute() {
-  return `r${Math.floor(Math.random() * 36 ** 7).toString(36)}`;
+  return `r3${Math.floor(Math.random() * 36 ** 7).toString(36).padStart(7, '0')}`;
 }
 
 /** Route keys from links: a run's own key, or a calendar day from older links. */

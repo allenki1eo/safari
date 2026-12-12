@@ -53,7 +53,7 @@ export function bindInput(target, onAction) {
   const keys = {
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
     ArrowUp: 'up', KeyW: 'up', Space: 'up', ArrowDown: 'down', KeyS: 'down',
-    Escape: 'pause', KeyP: 'pause',
+    KeyE: 'skill', Escape: 'pause', KeyP: 'pause',
   };
   window.addEventListener('keydown', (e) => {
     const tag = e.target?.tagName;

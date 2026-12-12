@@ -9,6 +9,7 @@ import {
   makePapyrus, makeHut, makeStoneHouse, makeBanana, makeJungleTree, makeFern, makeTreeFern, makeFlowers, makeDhow,
   makeNgalawa, makeBanda, makeParasol, makeMangrove, makeCoralRock, makeSeaweedFarm, makeFishRack, makeLighthouse,
 } from './regionModels.js';
+import { rainAt } from './trail.js';
 import { darDay } from '../data/daily.js';
 import { HERD_STEP, MODE_SPEED, ROAMERS, herdCursor, nextMode, planHerd } from './layout.js';
 import { REGIONS, regionIndexAt, PROP_TYPES, JOURNEY_LEN } from '../data/regions.js';
@@ -503,6 +504,22 @@ export class World {
     this.snow = new THREE.Points(sgeo, this.snowFallMat);
     this.snow.frustumCulled = false;
     this.scene.add(this.snow);
+
+    // One shared line buffer, even in heavy showers.
+    const drops = new Float32Array(320 * 6);
+    for (let i = 0; i < drops.length; i += 6) {
+      const x = rand(-10, 10), y = rand(0, 14), z = rand(-28, 6);
+      drops.set([x, y, z, x + 0.045, y + 0.36, z - 0.08], i);
+    }
+    const rainGeo = new THREE.BufferGeometry();
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(drops, 3).setUsage(THREE.DynamicDrawUsage));
+    this.rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({
+      color: 0xc6eaff, transparent: true, depthWrite: false, opacity: 0,
+    }));
+    this.rain.visible = false;
+    this.rain.frustumCulled = false;
+    this.scene.add(this.rain);
+    this.stormTint = C('#6885a1');
   }
 
   /* --------------------------------------------------------------- spawning */
@@ -642,7 +659,7 @@ export class World {
   }
 
   /* ---------------------------------------------------------------- time */
-  setTime(J, dt = 0.016) {
+  setTime(J, dt = 0.016, distance = 0) {
     const { a, b, t } = sampleDay(J);
     const P = this.palette;
     for (const k of ['top', 'hor', 'fog', 'sun', 'hemiS', 'hemiG', 'cloud']) P[k].copy(a[k]).lerp(b[k], t);
@@ -659,6 +676,13 @@ export class World {
     const near = this.mixNum(m, (r) => r.fog?.near ?? 45);
     const far = this.mixNum(m, (r) => r.fog?.far ?? 175);
 
+    const snow = this.mixNum(m, (r) => r.weather === 'snow' ? 1 : 0);
+    const rain = rainAt(this.day, distance) * (1 - snow);
+    this.rain.visible = rain > 0;
+    this.rain.material.opacity = rain * 0.45;
+    P.top.lerp(this.stormTint, rain * 0.65 * (1 - P.night));
+    P.hor.lerp(this.stormTint, rain * 0.55 * (1 - P.night));
+    P.sunI *= 1 - rain * 0.32;
     this.skyUniforms.uTop.value.copy(P.top);
     this.skyUniforms.uHor.value.copy(P.hor);
     this.skyUniforms.uFog.value.copy(P.fog);
@@ -723,7 +747,7 @@ export class World {
     show(this.hillsL, !(pickR.ocean && (pickR.ground.waterSide ?? -1) < 0));
     show(this.hillsR, true);
     this.ocean.visible = !!pickR.ocean;
-    this.snowFallMat.opacity = this.mixNum(m, (r) => (r.weather === 'snow' ? 0.9 : 0));
+    this.snowFallMat.opacity = snow * 0.9;
     return P;
   }
 
@@ -823,6 +847,21 @@ export class World {
         pos.setY(i, pos.getY(i) + Math.sin(time * 2 + i) * dt * 0.4);
       }
       pos.needsUpdate = true;
+    }
+    if (this.rain.visible) {
+      const attr = this.rain.geometry.attributes.position;
+      const a = attr.array;
+      for (let i = 0; i < a.length; i += 6) {
+        let x = a[i] - dt * 2;
+        let y = a[i + 1] - dt * 16;
+        let z = a[i + 2] + dt * 4;
+        if (x < -10) x += 20;
+        if (y < 0) y += 14;
+        if (z > 6) z -= 34;
+        a[i] = x; a[i + 1] = y; a[i + 2] = z;
+        a[i + 3] = x + 0.045; a[i + 4] = y + 0.36; a[i + 5] = z - 0.08;
+      }
+      attr.needsUpdate = true;
     }
     if (this.snowFallMat.opacity > 0.01) {
       const pos = this.snow.geometry.attributes.position;

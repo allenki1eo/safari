@@ -1405,3 +1405,28 @@ input { font: inherit; }
 @media (max-width: 360px) {
   .over .over-actions { grid-template-columns: 1fr 54px 54px; }
 }
+
+/* Trail choices stay above the controls and away from approaching obstacles. */
+.skill-btn {
+  position: absolute; left: 14px; bottom: calc(22px + var(--safe-b)); pointer-events: auto;
+  display: grid; align-content: center; justify-items: center; gap: 3px;
+  min-width: 72px; height: 64px; padding: 4px 9px; border-radius: 18px;
+  background: #ffe289; border: 2px solid #fff0b5; box-shadow: 0 4px 0 #91561a;
+  color: #2b2008; font-size: 20px; overflow: hidden;
+}
+.skill-btn:disabled { background: #0a2b2bee; color: #fff; opacity: 1; filter: none; border-color: #9ed3bf; box-shadow: none; }
+.skill-btn b { font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.skill-btn::after {
+  content: ''; position: absolute; inset: auto 0 0; height: 5px; background: #6ee7bc;
+  transform-origin: left; transform: scaleX(var(--charge,0));
+}
+.skill-detail { font-size: 12px; font-weight: 800; color: #9df5d6; margin-bottom: 5px; }
+.trail-cue {
+  position: absolute; bottom: calc(100px + var(--safe-b)); left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: 94vw; padding: 8px 14px; border-radius: 12px;
+  background: #0b302ef2; color: #ffebad; border: 1px solid #fcd878;
+  font-weight: 900; font-size: clamp(14px, 4vw, 18px); text-align: center;
+}
+@media (orientation: landscape) {
+  .trail-cue { bottom: calc(16px + var(--safe-b)); max-width: calc(100vw - 200px); font-size: 14px; }
+}
