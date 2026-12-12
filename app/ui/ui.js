@@ -1,7 +1,7 @@
 import { openCommunity } from './community.js';
 import { careerSummary, openCareer } from './career.js';
 import { levelOf, mastery, recordRun } from '../data/career.js';
-import { CHARGE, SKILLS } from '../game/trail.js';
+import { CHARGE, SKILLS, SECOND_SKILL_M, REFILL_PRICE, canRefill, refillSkill } from '../game/trail.js';
 import { comboWindow, nextCombo } from '../game/combo.js';
 import { RUNNERS, ALLIES, ALLY_IDS, UPGRADE_COSTS, INTRO, OUTFITS, outfitId, HUNT_WORDS, BOOSTS, DERBY, REFERRAL, TUTORIAL, SHOP_PACKS, MAX_REVIVES, REVIVE_COSTS, EARNED_HEARTS, derbyLive, derbyShown, wearable } from '../data/content.js';
 import { TIKTOK_ICON, captureInvite, fetchInviter, fetchInvites, fetchSocial, inviteLink, tiktokUrl } from './social.js';
@@ -115,6 +115,9 @@ const skillText = (id, extra = 0) => Object.entries(SKILLS[id])
 
 function trailHint(cue) {
   switch (cue) {
+    case 'bossLeft': return t('Fisi is chasing you! ← Left');
+    case 'bossRight': return t('Fisi is chasing you! Right →');
+    case 'river': return t('↑ Jump the river');
     case 'forkLeft': return t('← Shortcut ↑ ↓ · Safe →');
     case 'forkRight': return t('← Safe · Shortcut ↑ ↓ →');
     case 'slide': return t('↓ Slide under the gate');
@@ -511,7 +514,10 @@ export class UI {
       </div>`);
     el.querySelector('[data-act=pause]').addEventListener('click', () => this.game.pause());
     const skill = el.querySelector('[data-act=skill]');
-    skill.addEventListener('click', () => this.game.input('skill'));
+    skill.addEventListener('click', () => {
+      if (canRefill(this.game)) this.game.pause();
+      else this.game.input('skill');
+    });
     const sb = el.querySelector('[data-act=shield]');
     sb.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
@@ -558,11 +564,20 @@ export class UI {
   updateHud(g) {
     if (!this.hud) return;
     const E = this.hudEls;
-    if (g.charge !== this.last.charge) {
+    const remaining = g.skillUses === 1 ? Math.max(0, Math.ceil(g.secondSkillAt - g.D)) : 0;
+    if (g.charge !== this.last.charge || remaining !== this.last.remaining || g.skillUses !== this.last.uses) {
       this.last.charge = g.charge;
-      E.skill.disabled = g.charge < g.chargeLimit;
-      E.skill.style.setProperty('--charge', g.charge / g.chargeLimit);
-      E.skillLabel.textContent = E.skill.disabled ? g.charge + '/' + g.chargeLimit : t('Tap!');
+      this.last.remaining = remaining;
+      this.last.uses = g.skillUses;
+      const ready = g.charge >= g.chargeLimit;
+      const buy = canRefill(g);
+      E.skill.disabled = !ready && !buy;
+      E.skill.classList.toggle('refill', buy);
+      E.skill.style.setProperty('--charge', remaining ? 1 - remaining / SECOND_SKILL_M : g.charge / g.chargeLimit);
+      const label = ready ? t('Tap!') : remaining ? remaining + ' m' : buy ? t('Refill') :
+        g.skillUses >= 2 ? t('Used up') : g.charge + '/' + g.chargeLimit;
+      E.skillLabel.textContent = label;
+      E.skill.setAttribute('aria-label', t('Runner skill') + ' · ' + label);
     }
     if (g.trailCue !== this.last.cue) {
       this.last.cue = g.trailCue;
@@ -792,7 +807,7 @@ export class UI {
           <div class="how-list">
             ${CONTROLS.map((c) => `
               <div class="how-row"><div class="gest g-${c.g}"><i></i></div><div><b>${t(c.label)}</b><small>${t(c.why)}${desktopKeys(c.act) ? ` · ${desktopKeys(c.act)}` : ''}</small></div></div>`).join('')}
-            <div class="how-row"><div class="how-ico">⚡</div><div><b>${t('Runner skill')}</b><small>${t('Collect {n} seeds, then tap the left button or press E.', { n: fromPause ? this.game.chargeLimit : CHARGE })} ${esc(skillText(this.game.runnerId, fromPause ? this.game.skillExtra : 0))}</small></div></div>
+            <div class="how-row"><div class="how-ico">⚡</div><div><b>${t('Runner skill')}</b><small>${t('Collect {n} seeds and tap the skill or press E. Run another {m} m after using it for your second free use. Buy extras in solo runs only.', { n: fromPause ? this.game.chargeLimit : CHARGE, m: fmt(SECOND_SKILL_M) })} ${esc(skillText(this.game.runnerId, fromPause ? this.game.skillExtra : 0))}</small></div></div>
             <div class="how-row"><div class="how-ico">↗</div><div><b>${t('Shortcut!')}</b><small>${t('Jump the log and slide under the gate in the marked lane for a protected dash.')}</small></div></div>
             <div class="how-row"><div class="how-ico">🛡️</div><div><b>${t('Tap the shield')}</b><small>${t('An Ngao charm takes one crash for you. Get more in the Shop.')}</small></div></div>
             <div class="how-row"><div class="how-ico">🐾</div><div><b>${t('Grab glowing totems')}</b><small>${t('An animal ally joins you: ride Tembo, fly with Tai, dash with Duma…')}</small></div></div>
@@ -904,6 +919,11 @@ export class UI {
             <span>${t('Distance')} <b>${fmt(Math.floor(this.game.D))}m</b></span>
             <span>${t('Seeds')} <b>${fmt(this.game.seeds)}</b></span>
           </div>
+          ${canRefill(this.game) ? `<div class="refill-box">
+            <b>${t('One extra skill use this run')}</b>
+            <span>${t('Saved seeds')} · ${fmt(save.seeds)}</span>
+            <button class="btn small" data-act="refill" ${save.seeds < REFILL_PRICE ? 'disabled' : ''}>${t('Buy for {n} seeds', { n: REFILL_PRICE })}</button>
+          </div>` : ''}
           <div class="mission-mini" style="margin-top:16px">
             ${ms.map((m) => `<div><span class="tick ${m.done ? 'done' : ''}">${m.done ? '✓' : ''}</span>${esc(missionText(m))}</div>`).join('')}
           </div>
@@ -921,7 +941,19 @@ export class UI {
       </div>`);
     el.addEventListener('click', (e) => {
       const act = e.target.closest('[data-act]')?.dataset.act;
-      if (act === 'resume') {
+      if (act === 'refill') {
+        const button = e.target.closest('button');
+        if (!button.dataset.confirm) {
+          button.dataset.confirm = '1';
+          button.textContent = t('Confirm · {n} seeds', { n: REFILL_PRICE });
+        } else if (refillSkill(this.game, save)) {
+          persist();
+          syncSave();
+          audio.buy();
+          el.querySelector('.refill-box').textContent = t('Skill ready!');
+          this.updateHud(this.game);
+        }
+      } else if (act === 'resume') {
         el.remove();
         this.countdownResume();
       } else if (act === 'how') {
@@ -2219,7 +2251,7 @@ export class UI {
               </div>
               <p>${esc(r.bio)}</p>
               ${r.perk ? `<div class="perk-badge"><span class="pi">${r.perk.icon}</span><span><b>${esc(t(r.perk.name))}</b><small>${esc(t(r.perk.desc))}</small></span></div>` : ''}
-              <div class="skill-detail">⚡ ${t('Runner skill')} · ${esc(skillText(r.id))}</div>
+              <div class="skill-detail">⚡ ${t('Runner skill')} · ${esc(skillText(r.id))}<br>${t('Two free uses per run')}</div>
             </div>
             <div class="select-nav">
               <button class="arrow" data-act="prev" aria-label="${t('Previous')}">‹</button>

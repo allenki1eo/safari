@@ -49,6 +49,23 @@ export function shareMessage(run, english) {
 
 /* ------------------------------------------------------------------ interface */
 const SW = {
+  'Fisi is chasing you! ← Left': 'Fisi anakufukuza! ← Kushoto',
+  'Fisi is chasing you! Right →': 'Fisi anakufukuza! Kulia →',
+  '↑ Jump the river': '↑ Ruka mto',
+  'River escape!': 'Umevuka mto!',
+  'Used up': 'Imeisha',
+  'Refill': 'Nunua',
+  'One extra skill use this run': 'Tumia uwezo mara moja zaidi katika mbio hizi',
+  'Saved seeds': 'Mbegu ulizohifadhi',
+  'Buy for {n} seeds': 'Nunua kwa mbegu {n}',
+  'Confirm · {n} seeds': 'Thibitisha · Mbegu {n}',
+  'Skill ready!': 'Uwezo uko tayari!',
+  'Two free uses per run': 'Hadi mara mbili bila malipo',
+  'Collect {n} seeds and tap the skill or press E. Run another {m} m after using it for your second free use. Buy extras in solo runs only.': 'Kusanya mbegu {n} kisha gusa uwezo au bonyeza E. Kimbia mita {m} zaidi baada ya kuutumia ili upate nafasi ya pili bila malipo. Nunua nafasi zaidi ukikimbia peke yako tu.',
+  'Escape Fisi': 'Mkimbie Fisi',
+  'Dawn skies, storm clouds and wet trails bring the parks to life.': 'Furahia mapambazuko, mawingu ya dhoruba na njia zenye unyevunyevu.',
+  'Dodge the stampede and jump the river to shake off Fisi.': 'Epuka kundi la nyumbu na uruke mto ili kumtoroka Fisi.',
+  'Earn a skill after 60 seed pickups or fewer with training. Run 1,000 m after using it to earn one more.': 'Pata uwezo baada ya kukusanya mbegu 60 au pungufu kwa mazoezi. Kimbia mita 1,000 baada ya kuutumia ili upate nafasi nyingine.',
   'Race your friends': 'Shindana na marafiki',
   'Open Community to race a friend over 500 m or watch with a room code.': 'Fungua Jamii kushindana na rafiki kwa mita 500 au kutazama kwa msimbo wa mbio.',
   'Join a club and represent your region in weekend standings.': 'Jiunge na klabu na uwakilishe mkoa wako kwenye mashindano ya wikendi.',

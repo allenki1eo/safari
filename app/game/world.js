@@ -29,6 +29,7 @@ const BLEND = 70; // metres over which one region melts into the next
 // Time of day is keyed to journey distance, so the sun sets somewhere around Kilimanjaro.
 const CYCLE = JOURNEY_LEN; // one full journey = one day, so every lap looks the same
 const DAY = { top: '#4f9be0', hor: '#ffe2ac', fog: '#f5d9a6', sun: '#fff1d2', sunI: 2.4, hemiS: '#f4ead8', hemiG: '#b08a4a', hemiI: 1.25, sunH: 0.42, night: 0, cloud: '#ffffff' };
+const DAWN = { ...DAY, top: '#437abf', hor: '#ffbc78', fog: '#f6c08b', sun: '#ffcf91', sunH: 0.32, cloud: '#ffe3ca' };
 const NOON = { top: '#3f8ad6', hor: '#ffe7b8', fog: '#f7deaf', sun: '#fff4dc', sunI: 2.6, hemiS: '#f6eedf', hemiG: '#b8924e', hemiI: 1.3, sunH: 0.75, night: 0, cloud: '#ffffff' };
 const GOLD = { top: '#4b5aa8', hor: '#ffb070', fog: '#f4b47a', sun: '#ffb46a', sunI: 2.2, hemiS: '#ffd0a8', hemiG: '#a0663a', hemiI: 1.1, sunH: 0.16, night: 0, cloud: '#ffd2b0' };
 const DUSK = { top: '#2a2a6e', hor: '#ff7a45', fog: '#e8805a', sun: '#ff8040', sunI: 1.6, hemiS: '#ff9a7a', hemiG: '#6a3a2a', hemiI: 0.95, sunH: 0.04, night: 0.15, cloud: '#ff9a7a' };
@@ -42,14 +43,14 @@ const BRIGHT = { top: '#3a95e6', hor: '#e8f4ff', fog: '#f2efe2', sun: '#fff6e0',
 // The coast starts bright on purpose: a night-to-dawn fade here turned the beach into fog.
 const at = (id, m = 0) => REGIONS.find((r) => r.id === id).at + m;
 const PALETTES = [
-  { at: 0, ...DAY }, { at: at('ngorongoro', 200), ...NOON }, { at: at('manyara', 400), ...NOON },
+  { at: 0, ...DAWN }, { at: 600, ...DAY }, { at: at('ngorongoro', 200), ...NOON }, { at: at('manyara', 400), ...NOON },
   { at: at('tarangire', 400), ...DAY }, { at: at('kilimanjaro', 250), ...GOLD }, { at: at('ruaha', 350), ...DUSK },
   { at: at('selous', 250), ...NIGHT }, { at: at('selous', 700), ...NIGHT }, { at: at('zanzibar'), ...BRIGHT },
   { at: at('mara', 400), ...NOON }, { at: at('amboseli', 200), ...DAY }, { at: at('amboseli', 550), ...GOLD },
   { at: at('bwindi', 150), ...DAY }, { at: at('nyiragongo', 250), ...DUSK }, { at: at('nyiragongo', 600), ...NIGHT },
   { at: at('congo', 350), ...DAY }, { at: at('volcanoes', 300), ...DAY }, { at: at('akagera', 400), ...NOON },
   { at: at('queenelizabeth', 400), ...DAY }, { at: at('murchison', 450), ...GOLD }, { at: at('nakuru', 300), ...DAY },
-  { at: at('lamu'), ...BRIGHT }, { at: CYCLE, ...DAY },
+  { at: at('lamu'), ...BRIGHT }, { at: CYCLE, ...DAWN },
 ].map((p) => ({ ...p, top: C(p.top), hor: C(p.hor), fog: C(p.fog), sun: C(p.sun), hemiS: C(p.hemiS), hemiG: C(p.hemiG), cloud: C(p.cloud) }));
 
 /** Sun height and night amount at a journey distance. Used to keep regions in their own light. */
@@ -166,15 +167,41 @@ const skyVert = /* glsl */ `
   }`;
 const skyFrag = /* glsl */ `
   uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uFog; uniform vec3 uSun; uniform vec3 uSunDir; uniform float uNight;
+  uniform float uCloudTime;
+  uniform float uStorm;
+  uniform float uGlow;
+  uniform bool uDetail;
+  float skyHash(vec2 p) {
+    vec3 v = fract(p.xyx * vec3(0.1031,0.1030,0.0973));
+    v += dot(v, v.yzx + 33.33);
+    return fract((v.x + v.y) * v.z);
+  }
+  float cloudLayer(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f*f*(3.0-2.0*f);
+    return mix(mix(skyHash(i), skyHash(i+vec2(1,0)), f.x),
+               mix(skyHash(i+vec2(0,1)), skyHash(i+vec2(1,1)), f.x), f.y);
+  }
   varying vec3 vDir;
   void main() {
     vec3 d = normalize(vDir);
     float h = d.y;
     vec3 col = mix(uHor, uTop, pow(smoothstep(-0.02, 0.55, h), 0.75));
-    col = mix(col, uFog, smoothstep(0.03, -0.06, h));
+    col = mix(col, uFog, 1.0 - smoothstep(-0.06, 0.03, h));
     float sd = max(dot(d, normalize(uSunDir)), 0.0);
     float disc = smoothstep(0.9985 - uNight * 0.0004, 0.9993, sd);
     col += uSun * (disc * 1.6 + pow(sd, 18.0) * 0.32 * (1.0 - uNight * 0.6) + pow(sd, 4.0) * 0.12);
+    // Project drifting banks onto a plane above the horizon. Low uses a single octave.
+    if (h > 0.01) {
+      vec2 uv = d.xz * vec2(5.8, 3.9) / (h + 0.16) + vec2(uCloudTime * 0.035, 0.0);
+      float field = cloudLayer(uv);
+      if (uDetail) field = field*0.64 + cloudLayer(uv*2.6)*0.25 + cloudLayer(uv*6.8)*0.11;
+      float edge = 0.60 - 0.26*uStorm;
+      float cover = smoothstep(edge-0.09,edge+0.10,field)*smoothstep(0.01,0.15,h);
+      vec3 bank = mix(uHor*0.44+uSun*0.50, uTop*0.60, uStorm+uNight*(1.0-uStorm));
+      vec3 rim = uSun * 0.48 * pow(sd,8.0) * (1.0-smoothstep(edge,edge+0.13,field));
+      col = mix(col, bank + rim*0.8 + vec3(0.34,0.44,0.55)*uGlow, cover*(0.44 + 0.42*uStorm));
+    }
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }`;
@@ -200,6 +227,7 @@ export class World {
 
     this.buildSky();
     this.buildBackdrop();
+    this.wet = { value: 0 };
     this.buildGround();
     this.buildWeather();
     this.buildBlades();
@@ -238,6 +266,7 @@ export class World {
   /* ------------------------------------------------------------------ sky */
   buildSky() {
     this.skyUniforms = {
+      uCloudTime: { value: 0 }, uStorm: { value: 0 }, uGlow: { value: 0 }, uDetail: { value: false },
       uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uFog: { value: new THREE.Color() },
       uSun: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(-0.3, 0.4, -1) }, uNight: { value: 0 },
     };
@@ -381,7 +410,17 @@ export class World {
       grass.receiveShadow = true;
       g.add(grass);
       // the trail surface itself: a textured strip with worn lanes, tyre tracks and footprints
-      const trailMat = cutGround(bend(new THREE.MeshLambertMaterial({ map: pathTexture() }), { key: 'trail', ...GROUND_LIGHT }));
+      const trailMat = cutGround(bend(new THREE.MeshLambertMaterial({ map: pathTexture() }), {
+        key: 'trail', ...GROUND_LIGHT,
+        uniforms: { ...GROUND_LIGHT.uniforms, uWet: this.wet },
+        fragmentHead: GROUND_LIGHT.fragmentHead + 'uniform float uWet;\n',
+        fragmentLight: GROUND_LIGHT.fragmentLight + `
+          if (uWet > 0.01) {
+            float sheen = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+            float ripple = sin(vMapUv.y*116.0 + sin(vMapUv.x*38.0) + uTime*2.0);
+            outgoingLight = outgoingLight*(1.0-uWet*0.18) + uWet*sheen*(0.23+0.07*ripple)*vec3(0.68,0.84,1.0);
+          }`,
+      }));
       const trail = new THREE.Mesh(trailGeo, trailMat);
       trail.position.y = 0.035;
       trail.receiveShadow = true;
@@ -678,6 +717,16 @@ export class World {
 
     const snow = this.mixNum(m, (r) => r.weather === 'snow' ? 1 : 0);
     const rain = rainAt(this.day, distance) * (1 - snow);
+    this.wet.value = rain;
+    this.skyUniforms.uStorm.value = rain;
+    this.skyUniforms.uDetail.value = !!this.detail;
+    this.skyUniforms.uCloudTime.value += dt;
+    // One soft, distant cloud illumination per shower. No full-screen strobe.
+    const glow = Math.max(0, 1 - Math.abs(rain - 0.87) * 7) * (rain > (this.lastRain ?? 0) ? 1 : 0);
+    this.skyUniforms.uGlow.value = glow;
+    this.lastRain = rain;
+    P.fog.lerp(this.stormTint, rain * 0.55 * (1 - P.night));
+    P.cloud.lerp(this.stormTint, rain * 0.8 * (1 - P.night));
     this.rain.visible = rain > 0;
     this.rain.material.opacity = rain * 0.45;
     P.top.lerp(this.stormTint, rain * 0.65 * (1 - P.night));
@@ -688,7 +737,7 @@ export class World {
     this.skyUniforms.uFog.value.copy(P.fog);
     this.skyUniforms.uSun.value.copy(P.sun);
     this.skyUniforms.uNight.value = P.night;
-    const sd = this.skyUniforms.uSunDir.value.set(-0.45, P.sunH, -1).normalize();
+    const sd = this.skyUniforms.uSunDir.value.set(-0.19, P.sunH, -1).normalize();
     this.sunDir.copy(sd);
     if (!this.sun.castShadow) this.sun.position.copy(sd).multiplyScalar(60);
     this.sun.color.copy(P.sun);
@@ -699,7 +748,7 @@ export class World {
     this.scene.fog.color.copy(P.fog);
     this.scene.fog.near = near;
     this.scene.fog.far = far;
-    this.starMat.opacity = P.night * (1 - fogAmt);
+    this.starMat.opacity = P.night * (1 - fogAmt) * (1 - rain);
     // Sunlit motes give way to fireflies in the same particle buffer.
     this.fireflyMat.color.setHex(0xffdc84).lerp(this.glowColor, P.night);
     this.fireflyMat.size = 0.075 + P.night * 0.145;

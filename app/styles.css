@@ -1544,3 +1544,6 @@ input { font: inherit; }
 .live-gap, .duel-pause { position: absolute; border-radius: 16px; padding: 12px; background: #082d2af5; border: 1px solid #74b89f; color: #ffe39b; font-weight: 900; }
 .live-gap { bottom: calc(20px + var(--safe-b)); align-self: center; }
 .duel-pause { pointer-events: auto; inset: 30% 5% auto; display: grid; gap: 10px; text-align: center; }
+.skill-btn.refill { background: #153d35; color: #ffe294; border-color: #e8b44b; box-shadow: 0 3px 0 #392605; }
+.refill-box { display: grid; gap: 6px; margin-top: 10px; padding: 10px; background: #113832; border-radius: 12px; color: #ffe69e; }
+.refill-box span { font-size: 13px; color: #e6fff5; }
