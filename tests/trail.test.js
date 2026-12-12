@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { BOOSTS, RUNNERS } from '../app/data/content.js';
 import { chunkPlan, newRoute, ROUTE_RE } from '../app/data/daily.js';
 import { REGIONS } from '../app/data/regions.js';
-import { CHARGE, SKILLS, checkShortcut, dailyTrailKey, eventAt, hasTrailEvents, rainAt, trailEvent, useSkill } from '../app/game/trail.js';
+import { CHARGE, SKILLS, SECOND_SKILL_M, REFILL_PRICE, advanceSkill, refillSkill, checkShortcut, dailyTrailKey, eventAt, hasTrailEvents, rainAt, trailEvent, useSkill } from '../app/game/trail.js';
 
 const key = dailyTrailKey('2026-12-12');
 const course = (i, region = REGIONS[0]) => trailEvent(key, i, chunkPlan(key, eventAt(i)), region);
@@ -83,4 +83,58 @@ it('keeps a longer gem and saves the charge if it would have no effect', () => {
   expect(useSkill(game)).toBe(false);
   expect(game.charge).toBe(CHARGE);
   expect(game.boosts.kinga).toBe(6);
+});
+
+it('awards only two free uses even with unlimited pickups and a late first activation', () => {
+  const g = { state: 'running', charge: 0, chargeLimit: CHARGE, skillUses: 0, D: 2300,
+    runnerId: 'zuri', boosts: {}, boostLengths: {}, emit: vi.fn() };
+  for (let i = 0; i < 59; i++) advanceSkill(g, true);
+  expect(useSkill(g)).toBe(false);
+  advanceSkill(g, true);
+  expect(useSkill(g)).toBe(true);
+  g.boosts = {};
+  g.D += SECOND_SKILL_M - 0.1;
+  for (let i = 0; i < 300; i++) advanceSkill(g, true);
+  expect(useSkill(g)).toBe(false);
+  g.D = 3300;
+  advanceSkill(g);
+  expect(useSkill(g)).toBe(true);
+  g.boosts = {};
+  g.D = 50000;
+  for (let i = 0; i < 300; i++) advanceSkill(g, true);
+  expect(useSkill(g)).toBe(false);
+  expect(g.skillUses).toBe(2);
+});
+
+it('buys exactly one extra use with banked seeds, only in a paused solo run', () => {
+  const g = { state: 'paused', charge: 0, chargeLimit: CHARGE, skillUses: 2,
+    runnerId: 'zuri', boosts: {}, boostLengths: {}, emit: vi.fn() };
+  const wallet = { seeds: REFILL_PRICE * 2 };
+  for (const excluded of [{ dailyRun: true }, { live: true }, { linkedRoute: key }, { state: 'running' }, { skillUses: 1 }]) {
+    expect(refillSkill({ ...g, ...excluded }, wallet)).toBe(false);
+  }
+  expect(refillSkill(g, { seeds: REFILL_PRICE - 1 })).toBe(false);
+  expect(refillSkill(g, wallet)).toBe(true);
+  expect(refillSkill(g, wallet)).toBe(false);
+  expect(wallet.seeds).toBe(REFILL_PRICE);
+  g.state = 'running';
+  expect(useSkill(g)).toBe(true);
+  expect(g.skillUses).toBe(3);
+  expect(g.charge).toBe(0);
+  g.state = 'paused';
+  expect(refillSkill(g, wallet)).toBe(true);
+  expect(wallet.seeds).toBe(0);
+});
+
+it('gives the chase a river jump after the second opening and preserves old routes', () => {
+  const { event, ops } = course(3);
+  expect(event.herd).toBe(true);
+  expect(event.river - event.second).toBeGreaterThan(chunkPlan(key, eventAt(3)).speed * 1.5);
+  expect(ops.filter(op => op[1] === 'water').map(op => op[2])).toEqual([0, 1, 2]);
+  expect(ops).toContainEqual(['arc', 1, event.river]);
+  const old = 'r3' + key.slice(2);
+  expect(hasTrailEvents(old)).toBe(true);
+  expect(trailEvent(old, 3, chunkPlan(old, eventAt(3)), REGIONS[0]).event.river).toBeUndefined();
+  expect(course(3, { ...REGIONS[0], wild: false }).event.river).toBeUndefined();
+  expect(course(3, { ...REGIONS[0], weather: 'snow' }).event.river).toBeUndefined();
 });

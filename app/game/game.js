@@ -1,5 +1,5 @@
 import { training } from '../data/career.js';
-import { CHARGE, checkShortcut, dailyTrailKey, hasTrailEvents, eventAt, trailEvent, useSkill } from './trail.js';
+import { CHARGE, advanceSkill, checkShortcut, dailyTrailKey, hasTrailEvents, eventAt, trailEvent, useSkill } from './trail.js';
 import { portraitFrame } from './showcase.js';
 import { comboBonus, comboWindow, pullSeeds } from './combo.js';
 import * as THREE from 'three';
@@ -105,6 +105,13 @@ export class Game {
     this.buildAllies();
     this.buildChasers();
     this.buildShield();
+    // A single instanced draw for the orbiting skill sparks on every runner.
+    this.sparks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1),
+      new THREE.MeshBasicMaterial({ color: 0xffdb65 }), 16);
+    this.sparks.frustumCulled = false;
+    this.sparks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.sparkPose = new THREE.Object3D();
+    this.scene.add(this.sparks);
     this.timeScale = 1;
     this.slowmo = 0;
     this.startJ = this.startFor(save.startRegion);
@@ -227,7 +234,24 @@ export class Game {
   buildCoins() {
     const geo = new THREE.CylinderGeometry(0.36, 0.36, 0.09, 14);
     geo.rotateX(Math.PI / 2);
-    const m = bend(new THREE.MeshLambertMaterial({ color: 0xffc83d, emissive: 0xc07400 }));
+    // Bevel, inset rim and a sprouting seed stamped onto both faces, still one draw.
+    const m = bend(new THREE.MeshLambertMaterial({ color: 0xffbb28, emissive: 0x9f5200 }), {
+      key: 'seed',
+      vertexHead: 'varying vec2 vStamp;\n',
+      vertexBegin: 'vStamp = position.xy / 0.36;',
+      fragmentHead: 'varying vec2 vStamp;\n',
+      fragmentLight: `
+        float radius = length(vStamp);
+        float rim = smoothstep(0.72,0.77,radius) - smoothstep(0.86,0.93,radius);
+        float lip = smoothstep(0.92,0.99,radius);
+        vec2 leaf = vec2(abs(vStamp.x),vStamp.y) - vec2(0.21,0.17);
+        float bud = length(vec2(leaf.x+leaf.y, (leaf.x-leaf.y)*2.3));
+        float stalk = max(abs(vStamp.x)*5.0,abs(vStamp.y+0.22)*1.5);
+        float stamp = 1.0-smoothstep(0.32,0.41,min(bud,stalk));
+        outgoingLight = mix(outgoingLight, vec3(0.39,0.12,0.008), max(stamp,lip));
+        outgoingLight += vec3(1.0,0.74,0.26)*rim;
+      `,
+    });
     this.coinMesh = new THREE.InstancedMesh(geo, m, 400);
     this.coinMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.coinMesh.frustumCulled = false;
@@ -258,6 +282,11 @@ export class Game {
     this.comboT = 0;
     this.charge = 0;
     this.chargeLimit = CHARGE;
+    this.skillUses = 0;
+    this.secondSkillAt = Infinity;
+    this.sparks.visible = false;
+    this.skillBurst = 0;
+    this.thunderPlayed = false;
     this.skillExtra = 0;
     this.rush = 0;
     this.trail = null;
@@ -446,6 +475,7 @@ export class Game {
     if (action === 'skill') {
       if (this.live) return;
       if (useSkill(this)) {
+        this.skillBurst = 1.2;
         this.haptic(25);
         audio.powerup();
         this.fx.sparkle(this.p.x, this.p.y + 1, 0, 0xffd564, 16);
@@ -527,6 +557,12 @@ export class Game {
     if (this.state !== 'paused') {
       this.world.update(dt, this.J, this.camera, this.time);
       this.world.setTime(this.J, dt, this.state === 'menu' ? 0 : this.D);
+      if (this.world.lastRain < 0.2) this.thunderPlayed = false;
+      if (this.state === 'running' && this.world.lastRain >= 0.99 && !this.thunderPlayed) {
+        this.thunderPlayed = true;
+        audio.thunder();
+      }
+      if (this.state !== 'running') this.sparks.visible = false;
       this.fx.update(dt, this.state === 'running' ? this.speed * dt : 0);
       this.updateCoinsMesh();
       for (const t of this.totems) t.mesh.userData.spin(this.time);
@@ -601,6 +637,7 @@ export class Game {
     const step = this.speed * dt;
     this.D += step;
     this.runTime += dt;
+    advanceSkill(this);
     this.stats.distance = Math.floor(this.D);
     if (!this.live && prevD < EARNED_HEARTS.dailyM && this.D >= EARNED_HEARTS.dailyM) this.dailyHeart();
     const mult = multiplier() * (pw.simba ? 2 : 1) * (this.boosts.score ? 2 : 1);
@@ -1256,7 +1293,22 @@ export class Game {
     const lane = Math.abs(p.x - LANES[e.side]) < 1 ? e.side : -1;
     const afterFirst = this.D > e.z + 2;
     if (e.herd) {
-      if (this.D < e.second + 2) this.trailCue = afterFirst ? 'centre' : e.side ? 'right' : 'left';
+      if (!e.started) {
+        e.started = true;
+        audio.hooves();
+        if (e.river) audio.cackle();
+      }
+      if (e.river) {
+        this.packShot = this.stumbleT <= 0;
+        if (this.D > e.second + 2 && this.D < e.river) this.trailCue = 'river';
+        if (prevD < e.river + 3 && this.D >= e.river + 3 && !this.stumbleT) {
+          this.rush = 2.5;
+          p.invuln = Math.max(p.invuln, 3.2);
+          this.emit('shout', { text: t('Fisi lost your trail'), sub: t('River escape!') });
+          audio.whoosh();
+        }
+      }
+      if (this.D < e.second + 2) this.trailCue = afterFirst ? 'centre' : e.river ? (e.side ? 'bossRight' : 'bossLeft') : e.side ? 'right' : 'left';
       return;
     }
     this.packShot = this.stumbleT <= 0;
@@ -1597,7 +1649,7 @@ export class Game {
       this.seedFrac -= extra;
     }
     this.stats.seeds = this.seeds;
-    this.charge = Math.min(this.chargeLimit, this.charge + 1);
+    advanceSkill(this, true);
     this.combo++;
     this.comboT = comboWindow(this.perk);
     this.stats.bestCombo = Math.max(this.stats.bestCombo, this.combo);
@@ -1687,6 +1739,29 @@ export class Game {
     }
   }
 
+  updateSkillSparks(dt, x, y) {
+    this.skillBurst = Math.max(0, this.skillBurst - dt);
+    const burst = this.skillBurst / 1.2;
+    const sparks = this.sparks;
+    sparks.visible = !this.live && (burst > 0 || this.charge >= this.chargeLimit);
+    if (!sparks.visible) return;
+    sparks.count = this.look.quality === 'high' ? 16 : 8;
+    sparks.material.color.setHex(burst ? 0x89ffe3 : 0xffdb65);
+    const pose = this.sparkPose;
+    for (let i = 0; i < sparks.count; i++) {
+      const u = i / sparks.count;
+      const a = this.time * 3.6 + u * Math.PI * 2;
+      const radius = 0.63 + burst * 0.45;
+      pose.position.set(x + Math.cos(a) * radius, y + 0.42 + Math.sin(a * 2) * 0.24 + burst * u,
+        Math.sin(a) * radius + burst * u * 3);
+      pose.scale.setScalar(0.035 + 0.025 * Math.cos(3 * a));
+      pose.scale.z *= 1 + 6 * burst;
+      pose.updateMatrix();
+      sparks.setMatrixAt(i, pose.matrix);
+    }
+    sparks.instanceMatrix.needsUpdate = true;
+  }
+
   updateRunnerVisual(dt) {
     const p = this.p;
     const pw = this.powers;
@@ -1701,6 +1776,9 @@ export class Game {
     else if (!p.grounded) pose = 'jump';
     r.update(dt, this.speed, pose);
     r.root.position.set(p.x, p.y + yOff, 0);
+    this.updateSkillSparks(dt, p.x, p.y + yOff);
+    const lean = pose === 'run' && (this.rush || this.skillBurst) ? -0.16 : 0;
+    r.root.rotation.x = damp(r.root.rotation.x, lean, 10, dt);
     if (this.state === 'running') this.recorder.sample(this.runTime, this.D, p.x, p.y + yOff, pose);
     // lean into lane changes
     const turn = THREE.MathUtils.clamp((LANES[p.lane] - p.x) / LANE_W, -1, 1);
@@ -1804,13 +1882,16 @@ export class Game {
     const intro = (this.introChase || (this.packShot && !this.rush)) && !dying;
     const target = dying ? 1.3 : intro ? 2.6 : this.chaseT > 0 ? 1.15 : 18;
     this.chaseDist = damp(this.chaseDist, target, dying ? 2.5 : this.chaseT > 0 ? 2.5 : 0.8, dt);
+    // Fisi tracks the target lane as the pack closes on the river bank.
+    const pursuit = this.packShot && this.trail?.river && !this.rush && !dying;
+    const lead = pursuit ? (LANES[p.lane] - p.x) * 0.4 : 0;
     const side = p.x > 0.5 ? -1 : 1; // the open side of the trail
     const fan = [side * 2.0, -side * 1.85, side * 1.3];
     this.chasers.forEach((c, i) => {
       const lagX = dying
         ? p.x + c.offset * 0.9
         : intro
-          ? p.x + fan[i]
+          ? p.x + fan[i] + (i === 0 ? lead : 0)
           : p.x + c.offset * (this.chaseT > 0 ? 0.55 : 1);
       c.root.position.x = damp(c.root.position.x, lagX, 4 - c.lag * 1.5, dt);
       c.root.position.z = this.chaseDist + c.lag + (intro && i === 2 ? 1.6 : 0);

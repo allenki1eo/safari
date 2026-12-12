@@ -5,6 +5,16 @@
  */
 export const UPDATES = [
   {
+    id: '2026-12-escape',
+    emoji: '🌅',
+    title: 'Escape Fisi',
+    items: [
+      'Dawn skies, storm clouds and wet trails bring the parks to life.',
+      'Dodge the stampede and jump the river to shake off Fisi.',
+      'Earn a skill after 60 seed pickups or fewer with training. Run 1,000 m after using it to earn one more.',
+    ],
+  },
+  {
     id: '2026-12-community',
     emoji: '⚡',
     title: 'Race your friends',

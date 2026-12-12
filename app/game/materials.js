@@ -55,7 +55,7 @@ export function bend(material, ext = {}) {
  * region tint, grass noise, worn lanes — in front of the runner at every
  * time of day. It is one value for the whole journey, not a per-region hack.
  */
-export const GROUND_LIFT = 1.45;
+export const GROUND_LIFT = 1.12;
 const groundLiftUniform = { value: GROUND_LIFT };
 export const GROUND_LIGHT = {
   fragmentHead: 'uniform float uGroundLift;\n',
@@ -64,7 +64,13 @@ export const GROUND_LIGHT = {
   // worn lanes stay darker than the ridges between them.
   // The floor is capped, so pale ground (Zanzibar's white sand) settles to a soft beige at
   // night instead of blowing out to white.
-  fragmentLight: 'vec3 groundFloor = min(pow(max(diffuseColor.rgb, vec3(0.001)), vec3(0.62)) * uGroundLift, vec3(0.42));\noutgoingLight = max(outgoingLight, groundFloor);',
+  // Scale the whole colour together. Clipping individual channels turned warm
+  // earth grey and flattened the difference between lanes and grass.
+  fragmentLight: `
+    vec3 groundFloor = pow(max(diffuseColor.rgb, vec3(0.001)), vec3(0.80)) * uGroundLift;
+    groundFloor *= 0.53 / max(0.53, max(groundFloor.r, max(groundFloor.g, groundFloor.b)));
+    outgoingLight = max(outgoingLight, groundFloor * 0.65 + outgoingLight * 0.28);
+  `,
   uniforms: { uGroundLift: groundLiftUniform },
 };
 

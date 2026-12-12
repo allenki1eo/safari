@@ -285,6 +285,19 @@ class AudioEngine {
     const f = this.noise(this.ctx.currentTime, 0.28, 'bandpass', 2400, 2, 0.35, this.sfxGain);
     f.frequency.exponentialRampToValueAtTime(500, this.ctx.currentTime + 0.28);
   }
+  thunder() {
+    if (!this.ctx || !this.soundOn) return;
+    const t = this.ctx.currentTime;
+    this.noise(t, 1.3, 'lowpass', 180, 0.8, 0.65, this.sfxGain);
+    this.noise(t + 0.2, 1.1, 'lowpass', 95, 0.9, 0.48, this.sfxGain);
+  }
+  hooves() {
+    if (!this.ctx || !this.soundOn) return;
+    const t = this.ctx.currentTime;
+    for (const delay of [0, 0.08, 0.21, 0.29]) {
+      this.noise(t + delay, 0.12, 'bandpass', 145, 1.4, 0.34, this.sfxGain);
+    }
+  }
   land() {
     this.tone('sine', 140, 70, 0.08, 0.2);
   }
