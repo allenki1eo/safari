@@ -1,4 +1,5 @@
 import { LEGENDS, RUNNERS } from '../data/content.js';
+import { shareBadge } from './share.js';
 import { LEVELS, badges, choosePath, goalsFor, levelOf, mastery, totals } from '../data/career.js';
 import { save, persist } from '../data/save.js';
 import { syncSave } from './account.js';
@@ -61,9 +62,9 @@ function badgesPane() {
     <p>${t('Tracking since the career update')}</p>
     <div class="career-stats">${stat('Distance', fmt(s.distance) + 'm')}${stat('Seeds', fmt(s.seeds))}${stat('Best combo', '×' + fmt(s.combo))}</div></section>
     <section><h3>${t('Trophies')}</h3>
-      ${badges(save.career).map(([icon, label, n, goal]) => `<div class="career-row">
+      ${badges(save.career).map(([icon, label, n, goal], i) => `<div class="career-row">
         <span class="badge-icon">${icon}</span><div><b>${t(label)}</b>${meter(n, goal)}</div>
-        <strong>${n >= goal ? '✓' : fmt(n) + ' / ' + fmt(goal)}</strong></div>`).join('')}</section>`;
+        <strong>${n >= goal ? `<button class="cup-link" data-badge="${i}">✓ ${t('Share')}</button>` : fmt(n) + ' / ' + fmt(goal)}</strong></div>`).join('')}</section>`;
 }
 
 // An overlay keeps a pending result and its leaderboard form intact.
@@ -86,7 +87,7 @@ export function openCareer(ui, initial, runnerId, backIcon) {
       <div class="career-tabs">${['Runner', 'Goals', 'Badges'].map(tab => `<button data-tab="${tab}">${t(tab)}</button>`).join('')}</div>
       <div class="career-pane"></div>
     </div>`;
-  el.querySelector('[data-player]').textContent = save.name || t('Kimbia runner');
+  el.querySelector('[data-player]').textContent = (save.emblem || '🐾') + ' ' + (save.name || t('Kimbia runner'));
   const pane = el.querySelector('.career-pane');
   const render = tab => {
     for (const b of el.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
@@ -98,6 +99,10 @@ export function openCareer(ui, initial, runnerId, backIcon) {
     const d = button.dataset;
     if ('close' in d) el.remove();
     else if ('cup' in d) ui.showBoard('season');
+    else if (d.badge != null) {
+      const [icon, label, n, goal] = badges(save.career)[Number(d.badge)];
+      if (n >= goal) shareBadge(icon, t(label)).catch(() => ui.toast('📡', t('Try again')));
+    }
     else if (d.tab) render(d.tab);
     else if (d.path && choosePath(save.career, runner.id, d.path)) {
       persist();

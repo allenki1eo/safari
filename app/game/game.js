@@ -20,6 +20,7 @@ import { t } from '../i18n.js';
 import { makeChunk, tutorialChunk, TUTORIAL_GAP, TUTORIAL_START, KINDS, TRUCK_LEN, JUMP_V, GRAVITY } from './patterns.js';
 import { RUNNERS, ALLIES, ALLY_IDS, TUTORIAL, SHOUTS, outfitId, HUNT_WORDS, HUNT_PER_LETTER, HUNT_COOLDOWN, BOOSTS, BOOST_IDS, EARNED_HEARTS } from '../data/content.js';
 import { REGIONS, regionIndexAt, regionAt } from '../data/regions.js';
+import { RACE_M } from '../data/community.js';
 import { save, persist, multiplier, earnHeart, earnedRoom } from '../data/save.js';
 import {
   chunkPlan, cruiseSpeed, dailyRun, darDay, newRoute, ghostDistance, huntWord, lionClip, nearMissSpec, rngAt, waterClear, wildebeestFill,
@@ -284,6 +285,7 @@ export class Game {
     this.day = this.linkedRoute ?? newRoute();
     this.recorder = new GhostRecorder();
     this.dailyRun = false;
+    this.live = false;
     this.finishAt = 0;
     this.finished = false;
     this.finishWarned = false;
@@ -314,6 +316,12 @@ export class Game {
 
   start(opts = {}) {
     this.resetRun();
+    this.live = !!opts.live;
+    if (this.live) {
+      this.finishAt = RACE_M;
+      this.perk = null;
+      this.tutorialRun = false;
+    }
     if (opts.daily) {
       const sprint = dailyRun();
       this.dailyRun = true;
@@ -410,6 +418,7 @@ export class Game {
 
   /** Raises Ngao, the shield charm: it absorbs one crash. */
   useShield() {
+    if (this.live) return false;
     if (this.state !== 'running' || this.shield > 0 || (save.charms ?? 0) <= 0) return false;
     save.charms--;
     persist();
@@ -435,6 +444,7 @@ export class Game {
   input(action) {
     if (this.state !== 'running') return;
     if (action === 'skill') {
+      if (this.live) return;
       if (useSkill(this)) {
         this.haptic(25);
         audio.powerup();
@@ -585,17 +595,18 @@ export class Game {
     // ---- speed & distance
     const base = cruiseSpeed(this.D);
     this.rush = Math.max(0, this.rush - dt);
-    const target = base * (pw.duma ? 1.75 : this.rush ? 1.5 : 1) * (pw.tai ? 1.25 : 1) * (this.boosts.slow ? 0.7 : 1);
+    const raceBoost = this.live ? 1 + Math.min(0.25, this.seeds / 400) : 1;
+    const target = base * raceBoost * (pw.duma ? 1.75 : this.rush ? 1.5 : 1) * (pw.tai ? 1.25 : 1) * (this.boosts.slow ? 0.7 : 1);
     this.speed = damp(this.speed, target, 3, dt);
     const step = this.speed * dt;
     this.D += step;
     this.runTime += dt;
     this.stats.distance = Math.floor(this.D);
-    if (prevD < EARNED_HEARTS.dailyM && this.D >= EARNED_HEARTS.dailyM) this.dailyHeart();
+    if (!this.live && prevD < EARNED_HEARTS.dailyM && this.D >= EARNED_HEARTS.dailyM) this.dailyHeart();
     const mult = multiplier() * (pw.simba ? 2 : 1) * (this.boosts.score ? 2 : 1);
     this.score += step * mult;
     this.stats.score = Math.floor(this.score);
-    if (this.dailyRun && this.finishAt > 0) {
+    if (this.finishAt > 0) {
       const left = this.finishAt - this.D;
       if (!this.finishWarned && left <= 80) {
         this.finishWarned = true;
@@ -1142,6 +1153,7 @@ export class Game {
     this.freeze = 0;
     this.deathT = 0;
     this.state = 'finishing';
+    if (this.live) this.emit('raceFinish');
     audio.buy();
     this.haptic([40, 30, 80]);
     this.emit('shout', { text: t('🏁 Finish!') });
@@ -1225,9 +1237,9 @@ export class Game {
         speed: plan.speed,
         rng: plan.rng,
         region: regionAt(this.startJ + plan.z),
-        wantTotem: plan.z + 150 > this.nextTotemAt,
+        wantTotem: !this.live && plan.z + 150 > this.nextTotemAt,
         // a slot for the next prize box, or for the next hunt letter when one is due
-        wantBox: plan.z > this.nextBoxAt || (plan.z > this.nextLetterAt && !this.letterOut && this.huntReady() && save.hunt.got < this.huntWord().word.length),
+        wantBox: !this.live && (plan.z > this.nextBoxAt || (plan.z > this.nextLetterAt && !this.letterOut && this.huntReady() && save.hunt.got < this.huntWord().word.length)),
       });
       this.applyChunk(chunk.ops);
       this.nextChunk += chunk.len + plan.gap;
@@ -1832,7 +1844,7 @@ export class Game {
       audio.setRegion(r.music);
       if (!first) audio.chime();
     }
-    if (this.tutorialIdx < TUTORIAL.length && !save.tutorialDone) {
+    if (!this.live && this.tutorialIdx < TUTORIAL.length && !save.tutorialDone) {
       const t = TUTORIAL[this.tutorialIdx];
       if (this.D >= t.at) {
         this.tutorialIdx++;

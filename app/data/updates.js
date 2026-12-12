@@ -5,6 +5,16 @@
  */
 export const UPDATES = [
   {
+    id: '2026-12-community',
+    emoji: '⚡',
+    title: 'Race your friends',
+    items: [
+      'Open Community to race a friend over 500 m or watch with a room code.',
+      'Join a club and represent your region in weekend standings.',
+      'Share earned trophies from Profile → Badges.',
+    ],
+  },
+  {
     id: '2026-12-career',
     emoji: '🏅',
     title: 'Train your runner',

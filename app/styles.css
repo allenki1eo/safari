@@ -1506,3 +1506,41 @@ input { font: inherit; }
   .lb-screen .sheet-head .chip { display: none; }
   .lb-screen .season-card .prize-top b { font-size: 16px; }
 }
+
+/* Community and live sprint */
+.profile-pair { display: flex; gap: 6px; }
+.profile-pair .career-link { font-size: clamp(12px, 3.5vw, 14px); gap: 4px; padding: 7px 9px; }
+.profile-pair .social-entry { width: auto; flex-shrink: 0; background: #ffcf68; color: #32200b; border-color: #ffedb2; }
+.community { background: radial-gradient(ellipse at 90% 0%, #205e50, #082925 55%, #04181a); color: #fff5df; }
+.community .sheet-head, .community .sheet-body, .social-tabs, .community [role=status] { width: min(100%, 520px); margin-inline: auto; }
+.community .sheet-body { min-height: 0; }
+.community section { display: grid; gap: 11px; background: #14433d; padding: 16px; border-radius: 18px; border: 1px solid #80dac04d; }
+.community .race-hero { background: radial-gradient(circle at 95% -10%, #ffcf68 0 12%, #ec8852 12.3% 16%, transparent 16.3%), linear-gradient(125deg,#154738,#256754); }
+.community small { color: #ffe39b; letter-spacing: .16em; font-weight: 900; }
+.community h3 { margin: 0; font: 24px/1.1 var(--display); overflow-wrap: anywhere; }
+.community p { margin: 0; font-size: 14px; line-height: 1.45; color: #e1f6e7; }
+.community p:empty { display: none; }
+.community button, .community input, .community select {
+  min-width: 0; min-height: 44px; padding: 8px 10px; border-radius: 11px; font: inherit; font-weight: 900;
+  background: #082d2a; border: 1px solid #74b89f; color: #fff5df;
+}
+.community input, .community select { width: 100%; font-size: 16px; user-select: text; }
+.community input::placeholder { color: #a8c9be; }
+.community .sheet-head button { width: 44px; height: 44px; font-size: 24px; }
+.community .sheet-head svg { width: 22px; height: 22px; }
+.social-tabs, .social-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.social-tabs { grid-template-columns: repeat(4,minmax(0,1fr)); margin-bottom: 12px; }
+.social-tabs button { font-size: clamp(11px, 3.5vw, 15px); padding: 4px 0; }
+.community button[aria-pressed=true], .community :is([data-op=host],[data-op=start],[data-op=join],[data-op=accept]) { color: #38260e; background: #ffd373; border-color: #ffeab0; }
+.community [role=status]:not(:empty) { padding-bottom: 10px; color: #ffe29a; }
+.team-row { display: flex; gap: 10px; justify-content: space-between; overflow-wrap: anywhere; }
+.team-row b { color: #ffdf87; white-space: nowrap; }
+.race-code { font: 26px var(--display); color: #ffdf87; letter-spacing: .14em; user-select: all; }
+.race-room .sheet-body { margin-block: auto; flex: 0 1 auto; }
+.race-room progress { width: 100%; height: 16px; accent-color: #ffce60; }
+.race-room progress:last-of-type { accent-color: #68ecc2; }
+.duel-hud :is(.skill-btn,.shield-btn,.hunt,.score-box) { display: none !important; }
+.duel-hud .hud-top { justify-content: flex-end; }
+.live-gap, .duel-pause { position: absolute; border-radius: 16px; padding: 12px; background: #082d2af5; border: 1px solid #74b89f; color: #ffe39b; font-weight: 900; }
+.live-gap { bottom: calc(20px + var(--safe-b)); align-self: center; }
+.duel-pause { pointer-events: auto; inset: 30% 5% auto; display: grid; gap: 10px; text-align: center; }
