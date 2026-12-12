@@ -1,9 +1,10 @@
+import { portraitFrame } from './showcase.js';
 import { comboBonus, comboWindow, pullSeeds } from './combo.js';
 import * as THREE from 'three';
 import { curve, bend, bakeRigid, finishProp, time as timeU, runnerShadowTexture } from './materials.js';
 import { makeChannel, makeRiverSpan } from './river.js';
 import { Look, detectQuality } from './look.js';
-import { Animals, makeEagle, makeHornbill, makeTruck, makeRamp, makeTotem, makePrizeBox, makeLetterToken, makeBoostGem } from './models.js';
+import { makeAcacia, makeKopje, Animals, makeEagle, makeHornbill, makeTruck, makeRamp, makeTotem, makePrizeBox, makeLetterToken, makeBoostGem } from './models.js';
 import { makeRunner } from './people.js';
 import { makeKidRunner, preloadKids } from './kids.js';
 import { preloadWildlife } from './wildlife.js';
@@ -360,6 +361,20 @@ export class Game {
     this.state = 'menu';
     // the outfit preview cuts straight to its framing, so a slow phone never shows a half-way shot
     if (mode === 'select' && this.camMode !== 'select') this.camSnap = true;
+    this.previewAngle = 0;
+    this.previewSprint = false;
+    if (this.camMode === 'select' && mode !== 'select') {
+      this.camera.clearViewOffset();
+      this.camSnap = true;
+    }
+    if (mode === 'select' && !this.backdrop) {
+      // Facing back up the trail looks past the generated route. Frame the
+      // runner with two reusable props outside the playable world.
+      this.backdrop = new THREE.Group();
+      this.backdrop.add(finishProp(bakeRigid(makeAcacia(), true)), finishProp(bakeRigid(makeKopje(), true)));
+      this.scene.add(this.backdrop);
+    }
+    if (this.backdrop) this.backdrop.visible = mode === 'select';
     this.camMode = mode;
     audio.setIntensity(0);
     audio.muffle(false);
@@ -486,7 +501,7 @@ export class Game {
     curve.value.x = Math.sin(this.time * 0.08) * 0.00035;
     // the camera keeps easing while paused, so Player size can be tried out from the pause menu
     this.updateCamera(this.state === 'paused' ? realDt : dt);
-    this.look.update(dt, this.p.x, this.world.palette.night);
+    this.look.update(dt, this.p.x, this.world.palette.night, this.camMode === 'select');
     this.look.render();
   }
 
@@ -506,11 +521,29 @@ export class Game {
     }
   }
 
+  frameRunner(stage) {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const frame = portraitFrame(stage, w, h, this.baseFov);
+    this.previewDistance = frame.distance;
+    const [tree, rocks] = this.backdrop.children;
+    const halfWidth = (frame.distance + 9) * Math.tan(this.baseFov * Math.PI / 360) * stage.width / h;
+    tree.position.set(halfWidth * 0.9, 0, 9);
+    rocks.position.set(-halfWidth * 0.94, 0, 10);
+    this.camera.setViewOffset(w, h, frame.x, frame.y, w, h);
+    this.camSnap = true;
+  }
+
   updateMenu(dt) {
     const r = this.runner;
     r.root.position.set(0, 0, 0);
-    r.root.rotation.y = this.camMode === 'select' ? Math.sin(this.time * 0.6) * 0.45 : 0;
-    r.update(dt, 0, 'idle');
+    const preview = this.camMode === 'select';
+    const sprint = preview && this.previewSprint;
+    const angle = preview ? this.previewAngle : 0;
+    r.root.rotation.set(0, preview ? damp(r.root.rotation.y, angle, 8, dt) : 0, 0);
+    r.root.visible = true;
+    r.update(dt, sprint ? 18 : 0, sprint ? 'run' : 'idle');
+    this.placeRunnerShadow(r, sprint ? 'run' : 'idle', 0);
     for (const c of this.chasers) c.root.visible = false;
     // drift the world gently so the herds and clouds feel alive
     this.D += dt * 1.2;
@@ -1593,8 +1626,9 @@ export class Game {
     r.root.position.set(p.x, p.y + yOff, 0);
     if (this.state === 'running') this.recorder.sample(this.runTime, this.D, p.x, p.y + yOff, pose);
     // lean into lane changes
-    r.root.rotation.z = (LANES[p.lane] - p.x) * -0.12;
-    r.root.rotation.y = 0;
+    const turn = THREE.MathUtils.clamp((LANES[p.lane] - p.x) / LANE_W, -1, 1);
+    r.root.rotation.z = damp(r.root.rotation.z, -turn * 0.32, 18, dt);
+    r.root.rotation.y = damp(r.root.rotation.y, -turn * 0.24, 16, dt);
     this.placeRunnerShadow(r, pose, yOff);
     const blink = p.invuln > 0 && !pw.tai && !pw.tembo && Math.floor(this.time * 14) % 2 === 0;
     r.root.visible = !blink;
@@ -1760,15 +1794,9 @@ export class Game {
       tl.set(-1.0, cam.aspect < 0.8 ? -1.1 : 1.75, -8);
       k = 2;
     } else if (this.camMode === 'select') {
-      // the outfit card sits on the bottom of the phone: on a tall screen frame the whole runner
-      // in the space above it, so the outfit you are choosing is fully in view
-      if (cam.aspect < 0.8) {
-        tp.set(0.25, 1.1, -2.9);
-        tl.set(0, 0.62, 0);
-      } else {
-        tp.set(0.2, 1.15, -2.55);
-        tl.set(0, 1.48, 0);
-      }
+      const distance = this.previewDistance ?? 3;
+      tp.set(0, 0.98, -distance);
+      tl.set(0, 0.98, 0);
       k = 4;
     } else {
       const fly = this.powers.tai ? Math.min(1, p.y / 7.5) : 0;

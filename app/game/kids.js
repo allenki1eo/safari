@@ -116,7 +116,7 @@ const SIGNATURE_SHOES = new Set(['glowshoes', 'goldshoes']);
 function wear(def, outfit) {
   const own = LOOKS[def.id] ?? LOOKS.zuri;
   const cuts = {
-    kit: { sleeve: 0, hem: 0.12, gear: own.gear.filter((k) => SIGNATURE_SHOES.has(k)) },
+    kit: { sleeve: 0, hem: 0.12, shirtPat: own.shirtPat ?? { type: PAT.diagonal, color: def.accent, scale: 6 }, gear: own.gear.filter((k) => SIGNATURE_SHOES.has(k)) },
     jersey: {
       sleeve: 0.4, hem: 0.45, socks: 0xffffff, gear: ['boots'],
       shirtPat: { type: PAT.diagonal, color: def.accent, scale: 9 }, sockPat: { type: PAT.stripesY, color: def.accent, scale: 12 },
@@ -480,7 +480,7 @@ function buildKid(def, look, gltf, clipsGltf) {
   const mixer = new THREE.AnimationMixer(model);
   const actions = {};
   for (const c of clipsGltf.animations) actions[c.name] = mixer.clipAction(c);
-  return { space, mixer, actions, root: bones.root, pelvis: bones.pelvis };
+  return { space, mixer, actions, root: bones.root, pelvis: bones.pelvis, head: bones.Head };
 }
 
 /**
@@ -498,6 +498,8 @@ export function makeKidRunner(def, fallback, outfit = 'kit') {
   let state = '';
   let hitT = 0;
   let helloT = 0;
+  let idleTime = 0;
+  const headBase = new THREE.Quaternion();
   let airT = 0;
   let slideT = 0;
   let rideY = 0;
@@ -567,7 +569,17 @@ export function makeKidRunner(def, fallback, outfit = 'kit') {
             helloT = 1.6;
           } else if ((helloT -= dt) <= 0) play(CLIP.idle, { fade: 0.4 });
       }
+      // Layer a small glance over the idle clip, restoring the base pose
+      // before mixing again so unkeyed bones never accumulate rotation.
+      if (idleTime) kid.head.quaternion.copy(headBase);
       kid.mixer.update(dt);
+      idleTime = next === 'idle' ? idleTime + dt : 0;
+      if (idleTime) {
+        headBase.copy(kid.head.quaternion);
+        const glance = Math.max(0, Math.sin(idleTime * 1.5 - 2.4));
+        kid.head.rotateY(0.24 * glance * glance);
+        kid.head.rotateX(0.045 * Math.sin(idleTime * 2.8));
+      }
       // the game moves the runner; clips' root motion stays put
       if (kid.root) kid.root.position.set(0, kid.root.position.y, 0);
       if (kid.pelvis && next !== 'dead') {

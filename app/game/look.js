@@ -91,6 +91,7 @@ export class Look {
 
     // warm fill from behind the camera so faces turned toward us aren't muddy
     this.fill = new THREE.DirectionalLight(0xffe2c0, 0.55);
+    this.moonFill = new THREE.Color(0xb5dfff);
     this.fill.position.set(4, 10, 20);
     scene.add(this.fill);
 
@@ -152,7 +153,12 @@ export class Look {
   }
 
   /** Keeps the shadow frustum hugging the runner and blends the region grade. */
-  update(dt, focusX, night) {
+  update(dt, focusX, night, portrait = false) {
+    // The wardrobe camera faces the opposite way. Reuse the fill light to
+    // shape the face and lift shadows at night without adding a shader pass.
+    this.fill.position.set(4, portrait ? 6 : 10, portrait ? -10 : 20);
+    this.fill.intensity = (portrait ? 0.85 : 0.55) + night * 0.28;
+    this.fill.color.setHex(0xffe2c0).lerp(this.moonFill, night);
     const sun = this.world.sun;
     if (sun.castShadow) {
       this.focus.set(focusX * 0.6, 0, -5);
