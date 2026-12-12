@@ -14,7 +14,7 @@ import { audio } from '../game/audio.js';
 import { challengeUrl, makeCard, shareText } from './share.js';
 import { BOARD_PAGE, fetchBoard, leaveDecision, postScore, renderRows, rowHtml, runnerName, scoreSavePlan } from './leaderboard.js';
 import { DAILY_RUN_M, darDay, ghostFrom, huntWord, parseShareLink, routeForLink, weekPark } from '../data/daily.js';
-import { disableNotifications, enableNotifications, notifyState, pushReady, pushReadyNow } from './notify.js';
+import { disableNotifications, enableNotificationPreference, enableNotifications, notificationsWanted, notifyState, pushReady, pushReadyNow } from './notify.js';
 import { MEDAL, PRIZES, closesAt, collectPrizes, ordinal, periodName, timeLeft } from './prizes.js';
 import {
   STAKES, acceptBet, challengeKey, collectBets, createChallenge, fetchChallenge, finishBet, isChallengeDone, linkOrigin,
@@ -230,26 +230,32 @@ export class UI {
           <div class="sub">${t('SPIRIT OF THE SERENGETI')}</div>
         </div>
         <div class="title-bottom">
-          ${this.challengeCardHtml() || this.inviteCardHtml()}
-          ${derbyShown() ? this.derbyCardHtml() : `<button class="prize-ribbon" data-act="board" data-click>
-            <span class="gift">🎁</span>
-            <span class="what" data-daily-place>${t("Today's #1 wins {n}", { n: `<b>${fmt(PRIZES.day[0])}</b>` })}<i class="seed"></i></span>
-            <span class="ends" data-ends>${timeLeft(closesAt('day'))}</span>
-          </button>`}
-          ${this.weekChipHtml()}
-          <div class="title-meta">
-            ${save.best ? `<div class="best-line">${t('Best run {score} pts · {dist}m', { score: `<b>${fmt(save.best)}</b>`, dist: `<b>${fmt(save.bestDistance)}` })}</b></div>` : ''}
-            <button class="invite-chip" data-act="invite" data-click>🤝 ${t('Invite')} <b>+${fmt(REFERRAL.reward)}</b><i class="seed"></i></button>
-            ${save.tiktok ? this.tiktokButtonHtml() : ''}
+          <div class="trail-brief">
+            ${this.challengeCardHtml() || this.inviteCardHtml()}
+            ${derbyShown() ? this.derbyCardHtml() : `<button class="prize-ribbon" data-act="board" data-click>
+              <span class="gift">🎁</span>
+              <span class="what" data-daily-place>${t("Today's #1 wins {n}", { n: `<b>${fmt(PRIZES.day[0])}</b>` })}<i class="seed"></i></span>
+              <span class="ends" data-ends>${timeLeft(closesAt('day'))}</span>
+            </button>`}
+            ${this.weekChipHtml()}
+            <div class="title-meta">
+              ${save.best ? `<div class="best-line">${t('Best run {score} pts · {dist}m', { score: `<b>${fmt(save.best)}</b>`, dist: `<b>${fmt(save.bestDistance)}` })}</b></div>` : ''}
+              <button class="invite-chip" data-act="invite" data-click>🤝 ${t('Invite')} <b>+${fmt(REFERRAL.reward)}</b><i class="seed"></i></button>
+              ${save.tiktok ? this.tiktokButtonHtml() : ''}
+            </div>
+            <div class="herd-loading" hidden><span class="label">${t('🐾 The herd is on its way…')}</span><i><b></b></i></div>
           </div>
-          <button class="start-chip" data-act="journey" data-click>
-            <span class="flag">${COUNTRIES[start.country].flag}</span>
-            <span><small>${t('Starting at')}</small><b>${esc(start.name)}</b></span>
-            <span class="go">🗺️ ${t('Change')}</span>
-          </button>
-          <div class="herd-loading" hidden><span class="label">${t('🐾 The herd is on its way…')}</span><i><b></b></i></div>
-          <button class="btn ghost daily-btn" data-act="daily" data-click>☀️ ${t("Today's {n} m run", { n: fmt(DAILY_RUN_M) })}</button>
-          <button class="btn big play-btn" data-act="play" data-click>${t('▶ RUN!')}</button>
+          <div class="trail-launch">
+            <button class="start-chip" data-act="journey" data-click>
+              <span class="flag">${COUNTRIES[start.country].flag}</span>
+              <span><small>${t('Starting at')}</small><b>${esc(start.name)}</b></span>
+              <span class="go">🗺️ ${t('Change')}</span>
+            </button>
+            <div class="trail-run-row">
+              <button class="btn big play-btn" data-act="play" data-click>${t('▶ RUN!')}</button>
+              <button class="btn ghost daily-btn" data-act="daily" data-click>☀️ ${t("Today's {n} m run", { n: fmt(DAILY_RUN_M) })}</button>
+            </div>
+          </div>
           <div class="nav-row">
             <button class="nav-btn" data-act="runners" data-click><span class="ico">🧒🏾</span>${t('Runners')}${canAfford ? '<i class="badge-dot"></i>' : ''}</button>
             <button class="nav-btn" data-act="store" data-click><span class="ico">🛍️</span>${t('Shop')}${canUpgrade ? '<i class="badge-dot"></i>' : ''}</button>
@@ -2312,7 +2318,7 @@ export class UI {
       bar.querySelector('.go').textContent = '…';
       applyUpdate();
     });
-    root.querySelector('.title-bottom')?.prepend(bar);
+    root.querySelector('.trail-brief')?.prepend(bar);
   }
 
   /** Once after each update: what changed, so returning players know what to try. */
@@ -2484,14 +2490,14 @@ export class UI {
   }
 
   /* ----------------------------------------------------- notifications */
-  /** Once, on a later visit: a runner with a name and a couple of runs, in a browser that can. */
+  /** Offer browser permission once, after a player has tried the game. */
   maybeAskForNotify() {
-    if (!save.name || save.notifyAsked || (save.runs ?? 0) < 2 || this.askedThisVisit) return;
-    if (!save.pinSet && !save.pinAsked) return; // the PIN question comes first
-    if (notifyState() !== 'yes') return;
+    if (save.notifyAsked || (save.runs ?? 0) < 1 || this.askedThisVisit) return;
+    if (notifyState() !== 'yes' || Notification.permission !== 'default') return;
     this.askedThisVisit = true;
     setTimeout(async () => {
       if (!(await pushReady())) return; // not set up on the server yet: ask another day
+      if (save.notifyAsked || notifyState() !== 'yes' || Notification.permission !== 'default') return;
       if (!this.claimNudge()) return;
       save.notifyAsked = true;
       persist();
@@ -2544,7 +2550,7 @@ export class UI {
       }
       return res;
     } catch (err) {
-      this.toast('📡', esc(err.message || t('Notifications are unavailable.')));
+      this.toast('📡', esc(t(err.message || 'Notifications are unavailable.')));
       return 'off';
     }
   }
@@ -2561,26 +2567,51 @@ export class UI {
   }
 
   notifyRow() {
+    const wanted = notificationsWanted();
     const state = notifyState();
-    if (state === 'no' || !pushReadyNow()) return '';
     const label = t('🔔 Notifications');
-    if (state === 'ios-install') return `<div class="toggle-row"><span>${label}<small class="row-note">${t('Install the app to turn on')}</small></span><button class="btn small" data-act="install" data-click>${t('Install')}</button></div>`;
-    if (state === 'blocked') return `<div class="toggle-row"><span>${label}<small class="row-note">${t('Blocked in browser settings')}</small></span><button class="switch" disabled aria-label="${label}"></button></div>`;
-    return `<div class="toggle-row"><span>${label}</span><button class="switch ${state === 'on' ? 'on' : ''}" data-act="notify" aria-label="${label}"></button></div>`;
+    const note = {
+      off: 'Off on this device',
+      'ios-install': 'Install the app to turn on',
+      blocked: 'Blocked in browser settings',
+      no: 'This browser does not support push notifications.',
+      on: 'Browser alerts are active.',
+      yes: pushReadyNow() ? 'Allow browser alerts to finish setup.' : 'Notifications are unavailable.',
+    }[state];
+    const action = state === 'ios-install'
+      ? `<button class="btn small" data-act="install" data-click>${t('Install')}</button>`
+      : state === 'yes' && pushReadyNow()
+        ? `<button class="btn small" data-act="notify-allow" data-click>${t('Allow')}</button>` : '';
+    return `<div class="toggle-row"><span>${label}<small class="row-note" aria-live="polite">${t(note)}</small></span><button class="switch ${wanted ? 'on' : ''}" data-act="notify" role="switch" aria-checked="${wanted}" aria-label="${label}"></button></div>${action ? `<div class="toggle-row">${action}</div>` : ''}`;
   }
 
-  async toggleNotify(sheet) {
-    const sw = sheet.querySelector('[data-act=notify]');
-    if (!sw || sw.disabled) return;
-    sw.disabled = true;
+  paintNotifyRow(sheet, focus) {
+    const slot = sheet.querySelector('[data-notify-settings]');
+    if (!slot) return;
+    slot.innerHTML = this.notifyRow();
+    if (focus) slot.querySelector('[data-act=notify]').focus();
+  }
+
+  async toggleNotify(sheet, allow = false) {
+    const button = sheet.querySelector(allow ? '[data-act=notify-allow]' : '[data-act=notify]');
+    if (!button || button.disabled) return;
+    button.disabled = true;
     audio.click();
-    if (notifyState() === 'on') await disableNotifications();
-    else {
-      save.notifyAsked = true;
-      await this.turnOnNotify();
+    try {
+      if (allow) {
+        save.notifyAsked = true;
+        persist();
+        await this.turnOnNotify();
+      } else {
+        const sync = notificationsWanted() ? disableNotifications() : enableNotificationPreference();
+        this.paintNotifyRow(sheet, true);
+        await sync;
+      }
+    } catch {
+      // The preference was saved; startup or reconnection retries the device sync.
+    } finally {
+      if (sheet.isConnected) this.paintNotifyRow(sheet, sheet.contains(document.activeElement));
     }
-    sw.disabled = false;
-    sw.classList.toggle('on', notifyState() === 'on');
   }
 
   maybeAskForPin() {
@@ -2820,7 +2851,7 @@ export class UI {
           <div class="toggle-row"><span>${t('✨ Graphics')}</span><div class="seg" role="group">${['auto', 'high', 'low'].map((q) => `<button class="${(save.quality ?? 'auto') === q ? 'on' : ''}" data-q="${q}">${t(q[0].toUpperCase() + q.slice(1))}</button>`).join('')}</div></div>
           ${this.sizeControl()}
           <div class="toggle-row"><span>${t('🌍 Language')}</span><div class="seg" role="group">${Object.entries(LANGS).map(([k, n]) => `<button class="${lang === k ? 'on' : ''}" data-lang="${k}">${n}</button>`).join('')}</div></div>
-          ${this.notifyRow()}
+          <div data-notify-settings>${this.notifyRow()}</div>
           ${install.offered ? `<div class="toggle-row"><span>${t('📲 Play from your home screen')}</span><button class="btn small" data-act="install" data-click>${t('Install')}</button></div>` : ''}
           ${save.name ? `<div class="toggle-row"><span>${t('🔐 Recovery PIN')}${save.pinSet ? ` <em class="pin-on">${t('on')}</em>` : ''}</span><button class="btn small ${save.pinSet ? 'ghost' : ''}" data-act="pin" data-click>${save.pinSet ? t('Change') : t('Set PIN')}</button></div>` : ''}
           <div class="toggle-row"><span>${t('🛍️ Shop')}<small class="row-note">${t('Allies, shields, hearts and seed packs')}</small></span><button class="btn small" data-act="shop" data-click>${t('Open')}</button></div>
@@ -2840,6 +2871,7 @@ export class UI {
     el.addEventListener('click', (e) => {
       if (e.target.closest('[data-act=install]')) return this.installApp();
       if (e.target.closest('[data-act=notify]')) return this.toggleNotify(el);
+      if (e.target.closest('[data-act=notify-allow]')) return this.toggleNotify(el, true);
       if (e.target.closest('[data-act=progress]')) return this.progressSheet();
       if (e.target.closest('[data-act=pin]')) return this.pinSheet();
       if (e.target.closest('[data-act=recover]')) return this.recoverSheet();
@@ -2898,6 +2930,9 @@ export class UI {
     };
     this.bindSizeControl(el);
     this.overlay(el);
+    if (!pushReadyNow()) pushReady().then((ready) => {
+      if (ready && el.isConnected) this.paintNotifyRow(el);
+    });
   }
 
   /**

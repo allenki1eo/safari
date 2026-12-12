@@ -58,6 +58,8 @@ export function bindInput(target, onAction) {
   window.addEventListener('keydown', (e) => {
     const tag = e.target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
+    // Space activates a focused button rather than being swallowed by the game.
+    if (e.code === 'Space' && tag === 'BUTTON') return;
     const a = keys[e.code];
     if (!a || e.repeat) return;
     e.preventDefault();
