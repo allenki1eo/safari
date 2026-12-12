@@ -1,3 +1,5 @@
+import { careerSummary, openCareer } from './career.js';
+import { levelOf, mastery, recordRun } from '../data/career.js';
 import { CHARGE, SKILLS } from '../game/trail.js';
 import { comboWindow, nextCombo } from '../game/combo.js';
 import { RUNNERS, ALLIES, ALLY_IDS, UPGRADE_COSTS, INTRO, OUTFITS, outfitId, HUNT_WORDS, BOOSTS, DERBY, REFERRAL, TUTORIAL, SHOP_PACKS, MAX_REVIVES, REVIVE_COSTS, EARNED_HEARTS, derbyLive, derbyShown, wearable } from '../data/content.js';
@@ -107,8 +109,8 @@ const ART = {
     <div class="emo" style="right:16%;bottom:16%;font-size:72px">🧒🏾</div>`,
 };
 
-const skillText = (id) => Object.entries(SKILLS[id])
-  .map(([key, seconds]) => BOOSTS[key].name + (seconds ? ' ' + seconds + 's' : '')).join(' + ');
+const skillText = (id, extra = 0) => Object.entries(SKILLS[id])
+  .map(([key, seconds]) => BOOSTS[key].name + (seconds ? ' ' + (seconds + extra) + 's' : '')).join(' + ');
 
 function trailHint(cue) {
   switch (cue) {
@@ -251,6 +253,10 @@ export class UI {
         <div class="title-bottom">
           <div class="trail-brief">
             ${this.challengeCardHtml() || this.inviteCardHtml()}
+            <button class="career-link" data-act="career" data-click>
+              <span>🏅 ${t('Profile')} · ${esc(RUNNERS.find(r => r.id === save.runner)?.name ?? 'Zuri')}</span>
+              <strong>${t('Level {n}', { n: levelOf(save.career.runners[save.runner]?.xp) })} ›</strong>
+            </button>
             ${derbyShown() ? this.derbyCardHtml() : `<button class="prize-ribbon" data-act="board" data-click>
               <span class="gift">🎁</span>
               <span class="what" data-daily-place>${t("Today's #1 wins {n}", { n: `<b>${fmt(PRIZES.day[0])}</b>` })}<i class="seed"></i></span>
@@ -291,6 +297,7 @@ export class UI {
       else if (act === 'daily') this.playDaily();
       else if (act === 'week') this.showBoard('week');
       else if (act === 'settings') this.settings();
+      else if (act === 'career') openCareer(this, 'Runner', save.runner, ICON.back);
       else if (act === 'runners') this.runners();
       else if (act === 'store') this.shopSheet();
       else if (act === 'missions') this.missions();
@@ -537,9 +544,9 @@ export class UI {
     const E = this.hudEls;
     if (g.charge !== this.last.charge) {
       this.last.charge = g.charge;
-      E.skill.disabled = g.charge < CHARGE;
-      E.skill.style.setProperty('--charge', g.charge / CHARGE);
-      E.skillLabel.textContent = E.skill.disabled ? g.charge + '/' + CHARGE : t('Tap!');
+      E.skill.disabled = g.charge < g.chargeLimit;
+      E.skill.style.setProperty('--charge', g.charge / g.chargeLimit);
+      E.skillLabel.textContent = E.skill.disabled ? g.charge + '/' + g.chargeLimit : t('Tap!');
     }
     if (g.trailCue !== this.last.cue) {
       this.last.cue = g.trailCue;
@@ -769,7 +776,7 @@ export class UI {
           <div class="how-list">
             ${CONTROLS.map((c) => `
               <div class="how-row"><div class="gest g-${c.g}"><i></i></div><div><b>${t(c.label)}</b><small>${t(c.why)}${desktopKeys(c.act) ? ` · ${desktopKeys(c.act)}` : ''}</small></div></div>`).join('')}
-            <div class="how-row"><div class="how-ico">⚡</div><div><b>${t('Runner skill')}</b><small>${t('Collect 25 seeds, then tap the left button or press E.')} ${esc(skillText(this.game.runnerId))}</small></div></div>
+            <div class="how-row"><div class="how-ico">⚡</div><div><b>${t('Runner skill')}</b><small>${t('Collect {n} seeds, then tap the left button or press E.', { n: fromPause ? this.game.chargeLimit : CHARGE })} ${esc(skillText(this.game.runnerId, fromPause ? this.game.skillExtra : 0))}</small></div></div>
             <div class="how-row"><div class="how-ico">↗</div><div><b>${t('Shortcut!')}</b><small>${t('Jump the log and slide under the gate in the marked lane for a protected dash.')}</small></div></div>
             <div class="how-row"><div class="how-ico">🛡️</div><div><b>${t('Tap the shield')}</b><small>${t('An Ngao charm takes one crash for you. Get more in the Shop.')}</small></div></div>
             <div class="how-row"><div class="how-ico">🐾</div><div><b>${t('Grab glowing totems')}</b><small>${t('An animal ally joins you: ride Tembo, fly with Tai, dash with Duma…')}</small></div></div>
@@ -1025,17 +1032,18 @@ export class UI {
     const newBest = run.score > save.best;
     save.seeds += run.seeds;
     save.runs++;
+    const career = recordRun(save, run);
     if (newBest) save.best = run.score;
     save.bestDistance = Math.max(save.bestDistance, run.distance);
     checkMissions(run.stats);
     persist();
     syncSave(); // the cloud copy, for players who set a recovery PIN
-    this.lastBank = { newBest };
+    this.lastBank = { newBest, career };
     return this.lastBank;
   }
 
   results(run) {
-    const { newBest } = this.bankRun(run);
+    const { newBest, career } = this.bankRun(run);
     this.removeHud();
     const ri = Math.max(0, run.chapter);
     const reg = REGIONS[ri];
@@ -1060,6 +1068,7 @@ export class UI {
             <span>${t('Best combo')} <b>×${run.stats.bestCombo ?? 0}</b></span>
             <span>${t('Close calls')} <b>${run.stats.nearMiss ?? 0}</b></span>
           </div>
+          ${careerSummary(career)}
           <div class="lb">
             <div class="lb-head"><b>${t('Savanna board')}</b><span class="muted">${t('Top runs')}</span></div>
             <div class="lb-slot"><p class="muted">${t('Saving your run…')}</p></div>
@@ -1080,6 +1089,8 @@ export class UI {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'again' || act === 'home') {
         this.leaveResults(el, run, act);
+      } else if (act === 'career') {
+        openCareer(this, 'Runner', run.runner, ICON.back);
       } else if (act === 'post') {
         this.postRun(el, run);
       } else if (act === 'share') {
@@ -1649,7 +1660,7 @@ export class UI {
   }
 
   showBoard(board = 'day') {
-    const tab = ['day', 'week', 'month', 'all'].includes(board) ? board : 'day';
+    const tab = ['day', 'week', 'month', 'season', 'all'].includes(board) ? board : 'day';
     this.root.querySelector('.lb-screen')?.remove();
     const el = $(`
       <div class="screen scrim-full lb-screen">
@@ -1663,12 +1674,18 @@ export class UI {
             <button type="button" data-board="day"${tab === 'day' ? ' class="on"' : ''}>${t('Today')}</button>
             <button type="button" data-board="week"${tab === 'week' ? ' class="on"' : ''}>${t('Week')}</button>
             <button type="button" data-board="month"${tab === 'month' ? ' class="on"' : ''}>${t('Month')}</button>
+            <button type="button" data-board="season"${tab === 'season' ? ' class="on"' : ''}>${t('Cup')}</button>
             <button type="button" data-board="all"${tab === 'all' ? ' class="on"' : ''}>${t('All-time')}</button>
           </div>
           <div class="lb-rows"></div>
         </div>
       </div>`);
     const rows = el.querySelector('.lb-rows');
+    const load = which => {
+      const page = document.createElement('div');
+      rows.replaceChildren(page);
+      this.fillBoard(page, which);
+    };
     const close = () => el.remove();
     el.querySelector('[data-act=back]').addEventListener('click', close);
     el.addEventListener('pointerdown', (e) => {
@@ -1678,16 +1695,16 @@ export class UI {
       const tab = e.target.closest('[data-board]');
       if (tab) {
         el.querySelectorAll('[data-board]').forEach((b) => b.classList.toggle('on', b === tab));
-        this.fillBoard(rows, tab.dataset.board);
+        load(tab.dataset.board);
         return;
       }
       if (e.target.closest('[data-act=retry]')) {
         const which = el.querySelector('[data-board].on')?.dataset.board || 'day';
-        this.fillBoard(rows, which);
+        load(which);
       }
     });
     this.overlay(el);
-    this.fillBoard(rows, tab);
+    load(tab);
   }
 
   async fillBoard(body, board = 'day') {
@@ -1729,6 +1746,25 @@ export class UI {
       const data = await fetchBoard(kind, this.boardPageAt(0));
       if (!body.isConnected) return;
       const top = data.top || [];
+      if (kind === 'season') {
+        if (data.kind !== 'season') throw new Error(t('Could not load the board'));
+        const head = `<div class="prize-card season-card">
+          <div class="prize-top"><b>🏆 ${t('Savanna Cup')} · ${esc(data.period)}</b></div>
+          <p>${t('Your three best days this quarter count. Each day contributes one posted score, capped at ×10 for ranking.')}</p>
+          <b>⏳ ${timeLeft(data.endsAt)}</b>
+          ${data.champion ? `<div class="champ">👑 ${t('Last champion')} · ${esc(data.champion.name)} · ${fmt(data.champion.score)}</div>` : ''}
+        </div>`;
+        const foot = `<p class="muted lb-foot">${t('The winner wears the crown next season. No seed payout.')}</p>`;
+        if (!top.length) {
+          body.innerHTML = head + `<p class="muted lb-foot">${t('Nobody has run yet. Finish a run and the top spot is yours.')}</p>` + foot;
+          return;
+        }
+        this.pagedRows(body, head, foot, data, kind, {
+          youId: save.playerId, youName: save.name, crown: data.champion?.name,
+          daysLabel: n => t('{n} of 3 days', { n }),
+        });
+        return;
+      }
       const title = { day: t("Today's prizes"), week: t("This week's prizes"), month: t("This month's prizes") }[kind];
       const last = { day: t("Yesterday's champion"), week: t("Last week's champion"), month: t("Last month's champion") }[kind];
       const p = data.prizes || PRIZES[kind];
@@ -2065,12 +2101,14 @@ export class UI {
 
   missions() {
     const el = this.sheet(t('Missions'), `
+      <button class="career-link" data-goals><span>🎯 ${t('Daily missions')} · ${t('Weekly missions')}</span><strong>XP ›</strong></button>
       <div class="panel mult-hero">
         <div class="x">×${multiplier()}</div>
         <div><b style="font-size:18px">${t('Score multiplier')}</b><div class="muted" style="font-size:14px">${t('Each mission pays seeds. Settle all three — finish them or skip them — to raise your multiplier and win the set bonus.')}</div></div>
       </div>
       <div class="panel chal-panel"><div class="chal-slot"></div></div>
     `);
+    el.querySelector('[data-goals]').onclick = () => openCareer(this, 'Goals', save.runner, ICON.back);
     this.mountChallenges(el.querySelector('.chal-slot'), () => {
       el.querySelector('.mult-hero .x').textContent = `×${multiplier()}`;
     });
@@ -2129,7 +2167,8 @@ export class UI {
       this.game.runner.root.rotation.y = this.game.previewAngle;
       const owned = save.owned.includes(r.id);
       const selected = save.runner === r.id;
-      const outfit = wearable(save.side).find((o) => o.id === outfitId(save.outfit)) ?? OUTFITS[0];
+      const clothes = wearable(save.side, mastery(save.career));
+      const outfit = clothes.find((o) => o.id === outfitId(save.outfit)) ?? OUTFITS[0];
       const el = $(`
         <div class="screen select scrim-bottom">
           <div class="sheet-head">
@@ -2144,17 +2183,17 @@ export class UI {
           <div class="panel select-card">
             <div class="runner-info">
               <div class="runner-heading">
-                <h2 aria-live="polite">${esc(r.name)}</h2>
-                <span>${this.selIdx + 1} / ${RUNNERS.length}</span>
+                <h2 aria-live="polite">${esc(r.name)} <small>${this.selIdx + 1}/${RUNNERS.length}</small></h2>
+                <button class="runner-level" data-act="training">${t('Level {n}', { n: levelOf(save.career.runners[r.id]?.xp) })} ›</button>
               </div>
               <div class="role">${r.country ? `${COUNTRIES[r.country].flag} ` : ''}${esc(r.title)}</div>
+              <div class="outfit-line">${esc(outfit.line)}</div>
+              <div class="outfits ${clothes.length > 5 ? 'expanded' : ''}" role="group" aria-label="${t('Outfit')}">
+                ${clothes.map((o) => `<button type="button" class="${o.id === outfit.id ? 'on' : ''} ${o.limited ? `limited ${o.limited}` : ''}" data-outfit="${o.id}" aria-pressed="${o.id === outfit.id}" aria-label="${esc(o.name)} · ${esc(o.line)}">${esc(o.name)}</button>`).join('')}
+              </div>
               <p>${esc(r.bio)}</p>
               ${r.perk ? `<div class="perk-badge"><span class="pi">${r.perk.icon}</span><span><b>${esc(t(r.perk.name))}</b><small>${esc(t(r.perk.desc))}</small></span></div>` : ''}
               <div class="skill-detail">⚡ ${t('Runner skill')} · ${esc(skillText(r.id))}</div>
-              <div class="outfit-line">${esc(outfit.line)}</div>
-              <div class="outfits" role="group" aria-label="${t('Outfit')}">
-                ${wearable(save.side).map((o) => `<button type="button" class="${o.id === outfit.id ? 'on' : ''} ${o.limited ? `limited ${o.limited}` : ''}" data-outfit="${o.id}" aria-pressed="${o.id === outfit.id}" aria-label="${esc(o.name)} · ${esc(o.line)}">${esc(o.name)}</button>`).join('')}
-              </div>
             </div>
             <div class="select-nav">
               <button class="arrow" data-act="prev" aria-label="${t('Previous')}">‹</button>
@@ -2171,6 +2210,7 @@ export class UI {
           this.game.setRunner(save.runner);
           return this.title();
         }
+        if (act === 'training') return openCareer(this, 'Runner', r.id, ICON.back);
         if (act === 'turn') {
           this.game.previewAngle += Math.PI / 2;
           return;
@@ -3088,7 +3128,7 @@ export class UI {
 
   /** True while the title screen is what the player sees (no run, no other modal on top). */
   onTitle() {
-    return this.game.state === 'menu' && !!this.screen?.classList.contains('title') && !document.querySelector('.modal-wrap');
+    return this.game.state === 'menu' && !!this.screen?.classList.contains('title') && !document.querySelector('.modal-wrap, .career, .lb-screen');
   }
 
   /* ------------------------------------------------------------------ shop */

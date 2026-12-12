@@ -10,7 +10,7 @@
  * half translated.
  */
 import { save, persist } from './data/save.js';
-import { RUNNERS, OUTFITS, ALLIES, INTRO, TUTORIAL, MISSION_POOL, HUNT_WORDS, BOOSTS, SHOUTS } from './data/content.js';
+import { RUNNERS, LEGENDS, OUTFITS, ALLIES, INTRO, TUTORIAL, MISSION_POOL, HUNT_WORDS, BOOSTS, SHOUTS } from './data/content.js';
 import { REGIONS } from './data/regions.js';
 import { NEAR_MISS } from './data/daily.js';
 
@@ -49,6 +49,48 @@ export function shareMessage(run, english) {
 
 /* ------------------------------------------------------------------ interface */
 const SW = {
+  'Train your runner': 'Mfundishe mkimbiaji wako',
+  'Open Profile to track daily and weekly goals and earn bonus XP.': 'Fungua Wasifu ufuatilie malengo ya siku na wiki na upate XP za ziada.',
+  'Choose a skill path at level 2. Unlock Alfajiri at level 3 and Kilele at level 6.': 'Chagua mafunzo ukifika ngazi ya 2. Fungua vazi la Alfajiri kwenye ngazi ya 3 na Kilele kwenye ngazi ya 6.',
+  'Enter the Savanna Cup by posting scores. Your best three days count.': 'Tuma matokeo yako ili kushiriki Kombe la Savana. Siku zako tatu bora ndizo zitakazohesabiwa.',
+  Profile: 'Wasifu',
+  'Earn 1 XP per 10 m, 1 per 3 seeds and 50 for a daily finish.': 'Pata XP 1 kwa kila mita 10, XP 1 kwa kila mbegu 3 na XP 50 ukimaliza mbio za kila siku.',
+  Training: 'Mafunzo',
+  Goals: 'Malengo',
+  Badges: 'Beji',
+  Trophies: 'Vikombe',
+  Runs: 'Mbio',
+  Cup: 'Kombe',
+  Endurance: 'Ustahimilivu',
+  'Kimbia runner': 'Mkimbiaji wa Kimbia',
+  'Best score': 'Pointi bora',
+  'Longest run': 'Umbali mrefu zaidi',
+  'Level {n}': 'Ngazi {n}',
+  'First finish': 'Mbio za kwanza',
+  'Distance (m)': 'Umbali (m)',
+  'Daily finishes': 'Mbio za kila siku ulizomaliza',
+  'Jump {n} times': 'Ruka mara {n}',
+  'Run {n} m': 'Kimbia mita {n}',
+  'Collect {n} seeds': 'Kusanya mbegu {n}',
+  'Slide {n} times': 'Teleza mara {n}',
+  'Meet {n} allies': 'Kutana na marafiki {n}',
+  'Quick charge': 'Chaji ya haraka',
+  '{n} fewer seeds': 'Mbegu {n} pungufu',
+  '+{n}s per timed effect': 'Sekunde {n} zaidi kwa kila nguvu ya muda',
+  'Choose a path at level 2. It improves at levels 4 and 6. Switch freely between runs.': 'Chagua njia ukifika ngazi ya 2. Inaimarika kwenye ngazi ya 4 na 6. Unaweza kubadili kabla ya mbio.',
+  'Daily runs and friend challenges use base skills.': 'Mbio za kila siku na changamoto za marafiki hutumia uwezo wa msingi.',
+  'Legendary outfits': 'Mavazi ya mabingwa',
+  'Reach the level with any runner, then equip the outfit in Runners.': 'Fikia ngazi hiyo na mkimbiaji yeyote, kisha chagua vazi kwenye Wakimbiaji.',
+  'Daily missions': 'Kazi za leo',
+  'Weekly missions': 'Kazi za wiki',
+  'Bonus XP goes to the runner who completes each goal. Resets follow Dar es Salaam time.': 'Mkimbiaji anayefikia lengo hupata XP za ziada. Malengo hubadilika kwa saa za Dar es Salaam.',
+  'All-time records': 'Rekodi za muda wote',
+  'Tracking since the career update': 'Takwimu tangu kuanzishwa kwa wasifu',
+  'Savanna Cup': 'Kombe la Savana',
+  'Last champion': 'Bingwa aliyepita',
+  'Your three best days this quarter count. Each day contributes one posted score, capped at ×10 for ranking.': 'Siku tatu ulizofanya vizuri zaidi katika robo hii ya mwaka zinahesabiwa. Kila siku inachangia matokeo moja yaliyotumwa, kwa kizidishi kisichozidi ×10.',
+  'The winner wears the crown next season. No seed payout.': 'Mshindi atavaa taji msimu ujao. Hakuna zawadi ya mbegu.',
+  '{n} of 3 days': 'Siku {n} kati ya 3',
   // title
   MULTIPLIER: 'KIZIDISHI',
   Install: 'Sakinisha',
@@ -108,7 +150,7 @@ const SW = {
   'Stampede · Go left ←': 'Nyumbu · Nenda kushoto ←',
   'Stampede · Go right →': 'Nyumbu · Nenda kulia →',
   'Stampede · Move to centre': 'Nyumbu · Rudi katikati',
-  'Collect 25 seeds, then tap the left button or press E.': 'Kusanya mbegu 25 kisha gusa kitufe cha kushoto au bonyeza E.',
+  'Collect {n} seeds, then tap the left button or press E.': 'Kusanya mbegu {n} kisha gusa kitufe cha kushoto au bonyeza E.',
   'Jump the log and slide under the gate in the marked lane for a protected dash.': 'Ruka gogo kisha teleza chini ya kizuizi kwenye njia iliyoonyeshwa ili upate kasi na kinga.',
   'Lake current': 'Mkondo wa ziwa',
   'Each close call draws seeds from every lane for 3 seconds.': 'Kila unapoponea chupuchupu, unavuta mbegu kutoka njia zote kwa sekunde 3.',
@@ -701,6 +743,8 @@ const DATA = {
     chebet: { title: 'Mkimbiaji wa Marathoni wa Iten', bio: 'Anafanya mazoezi kwenye mita 2,400 pamoja na mabingwa wa Iten. Fisi hajawahi kumwona akianza.' },
   },
   outfits: {
+    dawn: { line: 'Jezi ya rangi ya dhahabu na nili.' },
+    summit: { line: 'Shuka la samawati lenye mapambo ya fedha.' },
     kit: { name: 'Jezi ya mbio', line: 'Fulana ya mbio, kaptula fupi na viatu vyepesi.' },
     jersey: { name: 'Jezi', line: 'Jezi ya mpira yenye mistari, soksi na buti.' },
     kanga: { name: 'Kanga', line: 'Kitenge cha kujifunga na kanga yenye pindo kiunoni.' },
@@ -904,7 +948,7 @@ export const KISWAHILI = DATA;
 /** Puts the Kiswahili into the game data, once, before anything renders. */
 function applyKiswahili() {
   for (const r of RUNNERS) Object.assign(r, DATA.runners[r.id]);
-  for (const o of OUTFITS) Object.assign(o, DATA.outfits[o.id]);
+  for (const o of [...OUTFITS, ...LEGENDS]) Object.assign(o, DATA.outfits[o.id]);
   for (const [id, a] of Object.entries(ALLIES)) Object.assign(a, DATA.allies[id]);
   INTRO.forEach((p, i) => Object.assign(p, DATA.intro[i]));
   TUTORIAL.forEach((p, i) => DATA.tutorial[i] && (p.text = DATA.tutorial[i]));

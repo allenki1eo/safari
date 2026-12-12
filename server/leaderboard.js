@@ -10,7 +10,7 @@ import { RUNNERS } from '../app/data/content.js';
 import { darDay, shiftDarDay } from '../app/data/daily.js';
 import { REGIONS } from '../app/data/regions.js';
 import { loadLocalEnv } from './env.js';
-import { KINDS, claimPrizes, prizeBoard } from './prizes.js';
+import { KINDS, claimPrizes, prizeBoard, seasonBoard } from './prizes.js';
 import { cleanSide, derbyBoard, derbyRun, pickSide } from './derby.js';
 import { MAX_MULT, fairRunSql, plausibleRun, prizeScore, prizeScoreSql } from './plausible.js';
 import { claimReferrals, inviterOf, qualifyReferral, recordReferral, socialLinks } from './referrals.js';
@@ -537,6 +537,7 @@ export async function handleScoreRequest(method, body, query, ctx = null) {
     if (method === 'GET') {
       if (query?.board === 'daily') return { status: 200, body: await dailyBoard() };
       const paged = pageQuery(query);
+      if (query?.board === 'season') return { status: 200, body: await seasonBoard(paged) };
       if (KINDS.includes(query?.board)) return { status: 200, body: await prizeBoard(query.board, paged) };
       if (query?.board === 'derby') return { status: 200, body: await derbyBoard() };
       if (query?.board === 'social') return { status: 200, body: await socialLinks() };

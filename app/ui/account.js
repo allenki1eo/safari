@@ -36,9 +36,18 @@ export async function setRecoveryPin(pin) {
 }
 
 let lastSync = 0;
+let pendingSync;
 /** Keeps the cloud copy current (after each run); quiet and throttled. */
 export function syncSave() {
-  if (!save.pinSet || !save.playerToken || Date.now() - lastSync < 15000) return;
+  clearTimeout(pendingSync);
+  if (!save.pinSet || !save.playerToken) return;
+  // A training choice often follows the result screen's save immediately.
+  // Coalesce rapid changes without losing the final choice.
+  const delay = 15000 - (Date.now() - lastSync);
+  if (delay > 0) {
+    pendingSync = setTimeout(syncSave, delay);
+    return;
+  }
   lastSync = Date.now();
   call({ action: 'sync', token: save.playerToken, save: exportSave() }).catch((err) => {
     if (err.code === 'NO_PIN' || err.code === 'NO_RUNNER') {

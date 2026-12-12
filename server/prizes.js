@@ -150,3 +150,35 @@ export async function claimPrizes(body) {
     .sort((a, b) => order[a.kind] - order[b.kind] || a.rank - b.rank);
   return { status: 200, body: { prizes } };
 }
+
+/** Quarterly cup. Rank the sum of the best three distinct Dar days. The
+ * existing daily rows provide one entry per player per day. No wallet payout. */
+export async function seasonBoard(paged) {
+  const db = await getClient();
+  const day = darDay(now());
+  const year = Number(day.slice(0, 4));
+  const quarter = Math.floor((Number(day.slice(5, 7)) - 1) / 3);
+  const boundary = q => new Date(Date.UTC(year, q * 3, 1)).toISOString().slice(0, 10);
+  const sql = `WITH runs AS (
+    SELECT d.*, ${prizeScoreSql('d', 'm')} AS points,
+      ROW_NUMBER() OVER (PARTITION BY d.player_id ORDER BY ${prizeScoreSql('d', 'm')} DESC, d.id ASC) AS pick
+    FROM daily_scores d LEFT JOIN run_meta m ON m.player_id = d.player_id AND m.day = d.day
+    WHERE d.day >= ? AND d.day < ? AND ${fairRunSql('d')}
+      AND d.player_id NOT IN (SELECT player_id FROM banned)
+  )
+  SELECT player_id AS pid, MAX(id) AS id, SUM(points) AS score, COUNT(*) AS days,
+    MAX(CASE WHEN pick = 1 THEN name END) AS name, MAX(CASE WHEN pick = 1 THEN runner END) AS runner,
+    SUM(distance) AS distance, SUM(seeds) AS seeds, SUM(allies) AS allies
+  FROM runs WHERE pick <= 3 GROUP BY player_id`;
+  const map = (r, rank) => ({
+    id: Number(r.pid), name: String(r.name), runner: String(r.runner), rank,
+    score: Number(r.score), days: Number(r.days), distance: Number(r.distance),
+    seeds: Number(r.seeds), allies: Number(r.allies),
+  });
+  const start = boundary(quarter), end = boundary(quarter + 1);
+  const page = await boardPage(db, sql, [start, end], paged ?? { from: 0, me: null }, map);
+  const last = page.from ? null : (await db.execute({
+    sql: `${sql} ORDER BY score DESC, id ASC LIMIT 1`, args: [boundary(quarter - 1), start],
+  })).rows[0];
+  return { ...page, kind: 'season', period: `${year} Q${quarter + 1}`, endsAt: Date.parse(end + 'T00:00:00+03:00'), champion: last ? map(last, 1) : null };
+}
