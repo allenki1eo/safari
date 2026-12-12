@@ -90,6 +90,10 @@ const SW = {
   '✨ New region unlocked': '✨ Eneo jipya limefunguliwa',
   '{name} unlocked — start your next run here from the Journey map!': '{name} limefunguliwa — anza mbio zako zijazo hapa kutoka ramani ya Safari!',
   combo: 'mfululizo',
+  'Best combo': 'Mfululizo bora',
+  'Close calls': 'Ponea chupuchupu',
+  'Lake current': 'Mkondo wa ziwa',
+  'Each close call draws seeds from every lane for 3 seconds.': 'Kila unapoponea chupuchupu, unavuta mbegu kutoka njia zote kwa sekunde 3.',
   'Journey complete!': 'Safari imekamilika!',
   '<b>You crossed five countries!</b> The song grows stronger — keep running.': '<b>Umevuka nchi tano!</b> Wimbo unazidi kupata nguvu — endelea kukimbia.',
   'Switched to Low graphics to keep things smooth — change it in Settings.': 'Tumebadili kwenda michoro ya Chini ili mchezo uende vizuri — unaweza kubadilisha kwenye Mipangilio.',
@@ -675,6 +679,7 @@ const DATA = {
     keza: { title: 'Mchezaji wa Milima Elfu', bio: 'Kutoka milimani juu ya Kigali. Alijifunza kuruka kutoka kwa wachezaji wa Intore — na hajawahi kuacha.' },
     ilunga: { title: 'Msape wa Kinshasa', bio: 'Hakimbii bila suti yake bora. Anasema msape anaweza kumshinda yeyote — mradi kofia ibaki kichwani.' },
     nakato: { title: 'Pacha wa Bahati wa Kampala', bio: 'Ni pacha, na ana bahati mara mbili. Hupata masanduku ya Zawadi mahali ambapo hakuna mwingine anayefikiria kutafuta.' },
+    bahati: { title: 'Mjumbe wa Mwanza', bio: 'Bahati hukimbia kando ya Ziwa Victoria akishindana na kivuko. Leo amembebea nahodha kifurushi.' },
     chebet: { title: 'Mkimbiaji wa Marathoni wa Iten', bio: 'Anafanya mazoezi kwenye mita 2,400 pamoja na mabingwa wa Iten. Fisi hajawahi kumwona akianza.' },
   },
   outfits: {

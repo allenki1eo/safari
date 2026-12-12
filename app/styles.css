@@ -453,10 +453,22 @@ input { font: inherit; }
 
 .banner .unlocked { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 99px; background: linear-gradient(90deg, var(--sun), var(--flame)); color: var(--earth); font-size: 13px; }
 
-.combo { position: absolute; right: 12px; top: calc(98px + var(--safe-t)); padding: 4px 12px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); font-size: 13px; color: var(--sun-2); opacity: 0; transform: translateY(-6px); transition: opacity 0.2s, transform 0.2s; }
-.combo b { font-family: var(--display); font-weight: 400; font-size: 20px; color: #fff; }
+.combo {
+  position: absolute; right: 12px; top: calc(98px + var(--safe-t)); min-width: 98px;
+  padding: 5px 10px 9px; overflow: hidden; border-radius: 12px; text-align: center;
+  background: linear-gradient(110deg, #163c38f5, #102720ed); border: 1px solid #ffe29085;
+  color: #ffe290; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
+  opacity: 0; transform: translateY(-6px); transition: opacity .16s, transform .16s;
+}
+.combo b { font: 20px/1.1 var(--display); color: white; }
+.combo small { display: block; color: #c1fff0; font-size: 12px; }
+.combo i { position: absolute; inset: auto 0 0; height: 4px; background: #64ebbf; transform-origin: left; transform: scaleX(var(--remaining, 1)); }
+.combo.urgent i { background: #ff916a; }
 .combo.on { opacity: 1; transform: none; }
-.combo.pulse { animation: bump 0.18s ease; }
+.run-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: -10px 0 16px; }
+.run-skills span { padding: 7px; background: #103c36; color: #dcfff2; font-size: 13px; border-radius: 12px; }
+.run-skills b { color: var(--sun-2); white-space: nowrap; }
+
 
 .warns { position: absolute; left: 0; right: 0; top: calc(128px + var(--safe-t)); height: 0; }
 .warn { position: absolute; transform: translateX(-50%); display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: rgba(232, 69, 44, 0.85); box-shadow: 0 0 0 4px rgba(255,255,255,0.75), 0 0 30px rgba(232,69,44,0.8); animation: warnIn 1.6s ease both; }

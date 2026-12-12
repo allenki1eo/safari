@@ -1,3 +1,4 @@
+import { comboWindow, nextCombo } from '../game/combo.js';
 import { RUNNERS, ALLIES, ALLY_IDS, UPGRADE_COSTS, INTRO, OUTFITS, outfitId, HUNT_WORDS, BOOSTS, DERBY, REFERRAL, TUTORIAL, SHOP_PACKS, MAX_REVIVES, REVIVE_COSTS, EARNED_HEARTS, derbyLive, derbyShown, wearable } from '../data/content.js';
 import { TIKTOK_ICON, captureInvite, fetchInviter, fetchInvites, fetchSocial, inviteLink, tiktokUrl } from './social.js';
 import { bettableSeeds, checkOrder, heartsTotal, onSaleNow, shopReady, shopReadyNow, startCheckout, syncWallet, tsh, useHeart } from './shop.js';
@@ -451,7 +452,11 @@ export class UI {
           </div>
         </div>
         <div class="hunt" aria-label="${t('Word hunt')}"></div>
-        <div class="combo"></div>
+        <div class="combo">
+          <div><b></b> <span>${t('combo')}</span></div>
+          <small></small>
+          <i></i>
+        </div>
         <div class="powers"></div>
         <div class="warns"></div>
         <div class="feed" aria-live="polite"></div>
@@ -516,11 +521,16 @@ export class UI {
     const boost = g.seedBoost > 0;
     if (boost !== this.last.boost) E.x2.hidden = !(this.last.boost = boost);
     if (boost) E.x2.classList.toggle('ending', g.seedBoost < 2.5);
-    const m = multiplier() * (g.powers.simba ? 2 : 1);
+    if (g.combo >= 2) {
+      const remaining = g.comboT / comboWindow(g.perk);
+      E.combo.style.setProperty('--remaining', remaining.toFixed(3));
+      E.combo.classList.toggle('urgent', remaining < 0.3);
+    }
+    const m = multiplier() * (g.powers.simba ? 2 : 1) * (g.boosts.score ? 2 : 1);
     if (m !== this.last.mult) {
       this.last.mult = m;
       E.mult.textContent = `×${m}`;
-      E.mult.classList.toggle('hot', !!g.powers.simba);
+      E.mult.classList.toggle('hot', !!(g.powers.simba || g.boosts.score));
     }
     for (const [id, el] of Object.entries(this.powerEls)) {
       const left = g.powers[id] ?? 0;
@@ -530,7 +540,7 @@ export class UI {
     }
     for (const [id, el] of Object.entries(this.boostEls)) {
       const left = g.boosts[id] ?? 0;
-      el.style.setProperty('--p', Math.max(0, left / g.boostDur(id)).toFixed(3));
+      el.style.setProperty('--p', Math.max(0, left / (id === 'magnet' ? g.magnetDuration : g.boostDur(id))).toFixed(3));
       el.classList.toggle('ending', left < 1.5);
     }
     if (g.shield > 0) E.shield.style.setProperty('--p', (g.shield / 30).toFixed(3));
@@ -629,15 +639,14 @@ export class UI {
   onCombo(n) {
     const el = this.hudEls?.combo;
     if (!el) return;
-    if (n < 5) {
+    if (n < 2) {
       el.classList.remove('on');
       return;
     }
-    el.innerHTML = `<b>×${n}</b> ${t('combo')}`;
+    const target = nextCombo(n);
+    el.querySelector('b').textContent = `×${n}`;
+    el.querySelector('small').textContent = target ? `🧲 ${n} / ${target}` : '★ 200+';
     el.classList.add('on');
-    el.classList.remove('pulse');
-    void el.offsetWidth;
-    el.classList.add('pulse');
   }
 
   onShield({ on, broke }) {
@@ -1002,6 +1011,10 @@ export class UI {
             <div class="stat"><b>${fmt(run.distance)}m</b><span>${t('Distance')}</span></div>
             <div class="stat"><b>${run.stats.allies}</b><span>${t('Allies')}</span></div>
             <div class="stat"><b>🎁 ${run.stats.boxes ?? 0}</b><span>Zawadi</span></div>
+          </div>
+          <div class="run-skills">
+            <span>${t('Best combo')} <b>×${run.stats.bestCombo ?? 0}</b></span>
+            <span>${t('Close calls')} <b>${run.stats.nearMiss ?? 0}</b></span>
           </div>
           <div class="lb">
             <div class="lb-head"><b>${t('Savanna board')}</b><span class="muted">${t('Top runs')}</span></div>

@@ -44,6 +44,7 @@ const SKELETON = [
 const LOOKS = {
   zuri: { hair: 'wrap', wrapPat: { type: PAT.zigzag, color: 0xf4d35e, scale: 13 } },
   juma: { hair: 'fade', band: 0x1b998b },
+  bahati: { hair: 'braids', girl: true, gear: ['bracelets'] },
   neema: { hair: 'puffs', girl: true, gear: ['bracelets', 'headband'] },
   baraka: { hair: 'hat' },
   amani: { hair: 'braids', girl: true, gear: ['necklace'] },

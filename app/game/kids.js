@@ -66,6 +66,10 @@ const LOOKS = {
     shirtPat: { type: PAT.diagonal, color: 0x1e8f4e, scale: 9 }, sockPat: { type: PAT.stripesY, color: 0x1b998b, scale: 12 },
     gear: ['sweatband', 'boots'],
   },
+  bahati: {
+    body: 'female', hair: 'Hair_BuzzedFemale', sleeve: 0.4, hem: 0.65, height: 1.69,
+    shirtPat: { type: PAT.zigzag, color: 0x71e8dc, scale: 9 }, gear: ['braids', 'backpack', 'bracelets'],
+  },
   neema: {
     body: 'female', hair: 'Hair_Buns', sleeve: 0.3, hem: 0.2, height: 1.64,
     shirtPat: null, gear: ['skirt', 'collar', 'headband', 'bracelets', 'sandals'],
