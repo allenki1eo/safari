@@ -1,3 +1,4 @@
+import { CHARGE, SKILLS } from '../game/trail.js';
 import { comboWindow, nextCombo } from '../game/combo.js';
 import { RUNNERS, ALLIES, ALLY_IDS, UPGRADE_COSTS, INTRO, OUTFITS, outfitId, HUNT_WORDS, BOOSTS, DERBY, REFERRAL, TUTORIAL, SHOP_PACKS, MAX_REVIVES, REVIVE_COSTS, EARNED_HEARTS, derbyLive, derbyShown, wearable } from '../data/content.js';
 import { TIKTOK_ICON, captureInvite, fetchInviter, fetchInvites, fetchSocial, inviteLink, tiktokUrl } from './social.js';
@@ -105,6 +106,21 @@ const ART = {
     <div class="emo float" style="left:8%;bottom:18%;font-size:140px">🐘</div>
     <div class="emo" style="right:16%;bottom:16%;font-size:72px">🧒🏾</div>`,
 };
+
+const skillText = (id) => Object.entries(SKILLS[id])
+  .map(([key, seconds]) => BOOSTS[key].name + (seconds ? ' ' + seconds + 's' : '')).join(' + ');
+
+function trailHint(cue) {
+  switch (cue) {
+    case 'forkLeft': return t('← Shortcut ↑ ↓ · Safe →');
+    case 'forkRight': return t('← Safe · Shortcut ↑ ↓ →');
+    case 'slide': return t('↓ Slide under the gate');
+    case 'left': return t('Stampede · Go left ←');
+    case 'right': return t('Stampede · Go right →');
+    case 'centre': return t('Stampede · Move to centre');
+    default: return '';
+  }
+}
 
 export class UI {
   constructor(game, root) {
@@ -437,6 +453,7 @@ export class UI {
 
   buildHud() {
     this.removeHud();
+    const runner = RUNNERS.find((r) => r.id === save.runner) ?? RUNNERS[0];
     const el = $(`
       <div class="screen hud">
         <div class="hud-top">
@@ -462,9 +479,16 @@ export class UI {
         <div class="powers"></div>
         <div class="warns"></div>
         <div class="feed" aria-live="polite"></div>
+        <div class="trail-cue" role="status" hidden></div>
+        <button type="button" class="skill-btn" data-act="skill" aria-label="${esc(t('Runner skill') + ' · ' + skillText(runner.id))}" disabled>
+          <span>${Object.keys(SKILLS[runner.id]).map(id => BOOSTS[id].emoji).join('')}</span>
+          <b>0/${CHARGE}</b>
+        </button>
         <button class="shield-btn" data-act="shield" aria-label="${t('Use Ngao shield')}"><span class="i">🛡️</span><b class="n">${save.charms ?? 0}</b><i class="ring"></i></button>
       </div>`);
     el.querySelector('[data-act=pause]').addEventListener('click', () => this.game.pause());
+    const skill = el.querySelector('[data-act=skill]');
+    skill.addEventListener('click', () => this.game.input('skill'));
     const sb = el.querySelector('[data-act=shield]');
     sb.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
@@ -481,6 +505,7 @@ export class UI {
       dist: el.querySelector('.dist'),
       ghost: el.querySelector('.ghost-chip'),
       powers: el.querySelector('.powers'),
+      skill, skillLabel: skill.querySelector('b'), cue: el.querySelector('.trail-cue'),
       combo: el.querySelector('.combo'),
       warns: el.querySelector('.warns'),
       feed: el.querySelector('.feed'),
@@ -510,6 +535,17 @@ export class UI {
   updateHud(g) {
     if (!this.hud) return;
     const E = this.hudEls;
+    if (g.charge !== this.last.charge) {
+      this.last.charge = g.charge;
+      E.skill.disabled = g.charge < CHARGE;
+      E.skill.style.setProperty('--charge', g.charge / CHARGE);
+      E.skillLabel.textContent = E.skill.disabled ? g.charge + '/' + CHARGE : t('Tap!');
+    }
+    if (g.trailCue !== this.last.cue) {
+      this.last.cue = g.trailCue;
+      E.cue.hidden = !g.trailCue;
+      E.cue.textContent = trailHint(g.trailCue);
+    }
     const s = Math.floor(g.score);
     if (s !== this.last.score) E.score.textContent = fmt((this.last.score = s));
     const d = Math.floor(g.D);
@@ -542,7 +578,7 @@ export class UI {
     }
     for (const [id, el] of Object.entries(this.boostEls)) {
       const left = g.boosts[id] ?? 0;
-      el.style.setProperty('--p', Math.max(0, left / (id === 'magnet' ? g.magnetDuration : g.boostDur(id))).toFixed(3));
+      el.style.setProperty('--p', Math.max(0, left / (id === 'magnet' ? g.magnetDuration : g.boostLengths[id] ?? g.boostDur(id))).toFixed(3));
       el.classList.toggle('ending', left < 1.5);
     }
     if (g.shield > 0) E.shield.style.setProperty('--p', (g.shield / 30).toFixed(3));
@@ -733,6 +769,8 @@ export class UI {
           <div class="how-list">
             ${CONTROLS.map((c) => `
               <div class="how-row"><div class="gest g-${c.g}"><i></i></div><div><b>${t(c.label)}</b><small>${t(c.why)}${desktopKeys(c.act) ? ` · ${desktopKeys(c.act)}` : ''}</small></div></div>`).join('')}
+            <div class="how-row"><div class="how-ico">⚡</div><div><b>${t('Runner skill')}</b><small>${t('Collect 25 seeds, then tap the left button or press E.')} ${esc(skillText(this.game.runnerId))}</small></div></div>
+            <div class="how-row"><div class="how-ico">↗</div><div><b>${t('Shortcut!')}</b><small>${t('Jump the log and slide under the gate in the marked lane for a protected dash.')}</small></div></div>
             <div class="how-row"><div class="how-ico">🛡️</div><div><b>${t('Tap the shield')}</b><small>${t('An Ngao charm takes one crash for you. Get more in the Shop.')}</small></div></div>
             <div class="how-row"><div class="how-ico">🐾</div><div><b>${t('Grab glowing totems')}</b><small>${t('An animal ally joins you: ride Tembo, fly with Tai, dash with Duma…')}</small></div></div>
             <div class="how-row"><div class="how-ico"><span class="seed"></span></div><div><b>${t('Collect seeds')}</b><small>${t('Spend them on runners and allies, and to revive after a crash.')}</small></div></div>
@@ -2112,6 +2150,7 @@ export class UI {
               <div class="role">${r.country ? `${COUNTRIES[r.country].flag} ` : ''}${esc(r.title)}</div>
               <p>${esc(r.bio)}</p>
               ${r.perk ? `<div class="perk-badge"><span class="pi">${r.perk.icon}</span><span><b>${esc(t(r.perk.name))}</b><small>${esc(t(r.perk.desc))}</small></span></div>` : ''}
+              <div class="skill-detail">⚡ ${t('Runner skill')} · ${esc(skillText(r.id))}</div>
               <div class="outfit-line">${esc(outfit.line)}</div>
               <div class="outfits" role="group" aria-label="${t('Outfit')}">
                 ${wearable(save.side).map((o) => `<button type="button" class="${o.id === outfit.id ? 'on' : ''} ${o.limited ? `limited ${o.limited}` : ''}" data-outfit="${o.id}" aria-pressed="${o.id === outfit.id}" aria-label="${esc(o.name)} · ${esc(o.line)}">${esc(o.name)}</button>`).join('')}

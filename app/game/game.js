@@ -1,3 +1,4 @@
+import { CHARGE, checkShortcut, dailyTrailKey, hasTrailEvents, eventAt, trailEvent, useSkill } from './trail.js';
 import { portraitFrame } from './showcase.js';
 import { comboBonus, comboWindow, pullSeeds } from './combo.js';
 import * as THREE from 'three';
@@ -253,6 +254,12 @@ export class Game {
     this.seeds = 0;
     this.combo = 0;
     this.comboT = 0;
+    this.charge = 0;
+    this.rush = 0;
+    this.trail = null;
+    this.eventIndex = 0;
+    this.trailCue = '';
+    this.packShot = false;
     this.stats = { seeds: 0, distance: 0, jumps: 0, slides: 0, allies: 0, score: 0, roofs: 0, smash: 0, nearMiss: 0, regions: 0, bestCombo: 0, boxes: 0, words: 0, boosts: 0 };
     this.shield = 0;
     this.lap = 0;
@@ -309,7 +316,7 @@ export class Game {
       this.dailyRun = true;
       this.finishAt = sprint.length;
       this.today = darDay();
-      this.day = sprint.route;
+      this.day = dailyTrailKey(sprint.route);
       this.startJ = sprint.startAt;
       this.tutorialRun = false;
     } else {
@@ -382,6 +389,7 @@ export class Game {
 
   revive() {
     this.revives++;
+    if (this.trail && this.trail.z < this.D + 50) this.trail.cancelled = true;
     // clear the way ahead
     for (const o of this.obstacles) if (o.wz < this.D + 50 || o.moving) o.dead = true;
     this.p.invuln = 3;
@@ -420,6 +428,16 @@ export class Game {
   /* ------------------------------------------------------------- input */
   input(action) {
     if (this.state !== 'running') return;
+    if (action === 'skill') {
+      if (useSkill(this)) {
+        this.haptic(25);
+        audio.powerup();
+        this.fx.sparkle(this.p.x, this.p.y + 1, 0, 0xffd564, 16);
+      } else if (this.charge === CHARGE && this.freeze <= 0) {
+        this.emit('shout', { text: t('Boost already active'), sub: t('Skill saved for later') });
+      }
+      return;
+    }
     this.emit('move', action); // the tutorial coach waits for the move it is teaching
     const p = this.p;
     const flying = !!this.powers.tai;
@@ -492,7 +510,7 @@ export class Game {
 
     if (this.state !== 'paused') {
       this.world.update(dt, this.J, this.camera, this.time);
-      this.world.setTime(this.J, dt);
+      this.world.setTime(this.J, dt, this.state === 'menu' ? 0 : this.D);
       this.fx.update(dt, this.state === 'running' ? this.speed * dt : 0);
       this.updateCoinsMesh();
       for (const t of this.totems) t.mesh.userData.spin(this.time);
@@ -560,7 +578,8 @@ export class Game {
 
     // ---- speed & distance
     const base = cruiseSpeed(this.D);
-    const target = base * (pw.duma ? 1.75 : 1) * (pw.tai ? 1.25 : 1) * (this.boosts.slow ? 0.7 : 1);
+    this.rush = Math.max(0, this.rush - dt);
+    const target = base * (pw.duma ? 1.75 : this.rush ? 1.5 : 1) * (pw.tai ? 1.25 : 1) * (this.boosts.slow ? 0.7 : 1);
     this.speed = damp(this.speed, target, 3, dt);
     const step = this.speed * dt;
     this.D += step;
@@ -647,6 +666,7 @@ export class Game {
 
     this.spawn();
     this.updateObstacles(dt, prevD);
+    if (this.state === 'running') this.updateTrail(prevD);
     this.updateGhost(dt);
     this.updatePickups(dt);
     this.updateRunnerVisual(dt);
@@ -660,7 +680,7 @@ export class Game {
       this.shieldMesh.rotation.y += dt * 1.5;
       this.shieldMesh.material.opacity = this.shield < 3 && Math.floor(this.time * 8) % 2 ? 0.06 : 0.22;
     }
-    const kinga = this.boosts.kinga ?? 0;
+    const kinga = Math.max(this.rush, this.boosts.kinga ?? 0);
     this.kingaMesh.visible = kinga > 0;
     if (kinga > 0) {
       this.kingaMesh.position.set(p.x, p.y + 1 + (pw.tembo ? 1.95 : 0), 0);
@@ -749,7 +769,7 @@ export class Game {
     this.scene.add(m);
     const o = {
       kind, lane, x, wz, len: opts.len ?? k.len, y0: k.y0, y1: k.y1, top, ramp: k.ramp, mesh: m, anim,
-      moving: opts.moving ?? 0, cross: opts.cross, hidden: !!opts.hidden, dead: false, passed: false, zPrev: false,
+      herdAt: opts.herdAt, moving: opts.moving ?? 0, cross: opts.cross, hidden: !!opts.hidden, dead: false, passed: false, zPrev: false,
       warned: false, rockY: kind === 'coconut' ? 6.5 : k.fall ? 18 : 0,
     };
     if (k.fall) m.userData.rock.position.y = o.rockY;
@@ -763,7 +783,7 @@ export class Game {
   updateHazard(o, dt) {
     const dz = o.wz - this.D;
     const closing = this.speed + (o.moving || 0);
-    if (!o.warned && (o.moving || KINDS[o.kind].fall || o.kind === 'crossing') && dz > 0 && dz / closing < 2.3) {
+    if (!o.herdAt && !o.warned && (o.moving || KINDS[o.kind].fall || o.kind === 'crossing') && dz > 0 && dz / closing < 2.3) {
       o.warned = true;
       const lane = o.kind === 'crossing' ? (o.cross.dir > 0 ? 0 : 2) : o.lane;
       this.emit('warn', { lane, icon: WARN_ICONS[o.kind] ?? '⚠️' });
@@ -800,13 +820,14 @@ export class Game {
   updateObstacles(dt, prevD) {
     const p = this.p;
     const pw = this.powers;
-    const invincible = pw.tembo || pw.duma || pw.tai || p.invuln > 0 || !!this.boosts.kinga;
+    const invincible = this.rush || pw.tembo || pw.duma || pw.tai || p.invuln > 0 || !!this.boosts.kinga;
     const pH = p.slide > 0 ? 0.85 : 1.75;
     const changing = Math.abs(p.x - LANES[p.lane]) > 0.15;
 
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const o = this.obstacles[i];
-      if (o.moving) o.wz -= o.moving * dt;
+      if (o.herdAt && !o.flying) o.wz = o.herdAt + (o.herdAt - this.D) * 0.32;
+      else if (o.moving) o.wz -= o.moving * dt;
       if (o.anim) o.anim.update(dt, o.moving ? 1.4 : o.kind === 'crossing' ? 0.6 : 1, o.moving ? 'run' : o.kind === 'crossing' ? 'walk' : 'idle');
       this.updateHazard(o, dt);
 
@@ -889,7 +910,7 @@ export class Game {
           o.clipChecked = true;
           if (lionClip({ kind: 'lion', dx: Math.abs(p.x - o.x) })) this.noteNearMiss('lion', o);
         }
-        if (!o.filled && o.kind === 'wildebeest') {
+        if (!o.herdAt && !o.filled && o.kind === 'wildebeest') {
           const dz = o.wz - this.D;
           if (wildebeestFill({ kind: 'wildebeest', dz, dx: Math.abs(p.x - o.x) })) {
             o.filled = true;
@@ -1185,6 +1206,13 @@ export class Game {
         this.tutorialRun = false;
       }
       const plan = chunkPlan(this.day, this.nextChunk);
+      if (hasTrailEvents(this.day) && plan.z >= eventAt(this.eventIndex)) {
+        const special = trailEvent(this.day, this.eventIndex++, plan, regionAt(this.startJ + plan.z));
+        this.trail = special.event;
+        this.applyChunk(special.ops);
+        this.nextChunk += special.len + plan.gap;
+        continue;
+      }
       const chunk = makeChunk({
         z: plan.z,
         D: plan.D,
@@ -1198,6 +1226,35 @@ export class Game {
       this.applyChunk(chunk.ops);
       this.nextChunk += chunk.len + plan.gap;
     }
+  }
+
+  updateTrail(prevD) {
+    const e = this.trail;
+    this.trailCue = '';
+    this.packShot = false;
+    if (this.powers.tai || this.powers.tembo || this.powers.duma) return;
+    if (!e || e.cancelled || this.D < e.start || this.D > e.end || e.z - this.D > this.speed * 2.8) return;
+    const p = this.p;
+    const lane = Math.abs(p.x - LANES[e.side]) < 1 ? e.side : -1;
+    const afterFirst = this.D > e.z + 2;
+    if (e.herd) {
+      if (this.D < e.second + 2) this.trailCue = afterFirst ? 'centre' : e.side ? 'right' : 'left';
+      return;
+    }
+    this.packShot = this.stumbleT <= 0;
+    if (this.packShot && !e.started) {
+      e.started = true;
+      audio.cackle();
+    }
+    if (checkShortcut(e, prevD, this.D, lane, p)) {
+      this.rush = 2.5;
+      p.invuln = Math.max(p.invuln, 3.2);
+      this.emit('shout', { text: t('Shortcut!'), sub: t('Fisi lost your trail') });
+      audio.whoosh();
+      this.haptic(25);
+    }
+    if (!afterFirst) this.trailCue = e.side ? 'forkRight' : 'forkLeft';
+    else if (e.jumped && this.D < e.second) this.trailCue = 'slide';
   }
 
   applyChunk(ops) {
@@ -1358,7 +1415,7 @@ export class Game {
     this.fx.sparkle(LANES[b.lane], b.y + 1.2, z, new THREE.Color(def.color).getHex(), 22);
     if (id === 'wind') this.kimbunga();
     else {
-      this.boosts[id] = this.boostDur(id);
+      this.boostLengths[id] = this.boosts[id] = this.boostDur(id);
       if (id === 'magnet') this.magnetDuration = this.boosts[id];
       this.emit('boost', { id, on: true });
     }
@@ -1397,6 +1454,7 @@ export class Game {
   endBoosts() {
     for (const k of Object.keys(this.boosts ?? {})) this.emit('boost', { id: k, on: false });
     this.boosts = {};
+    this.boostLengths = {};
     if (this.kingaMesh) this.kingaMesh.visible = false;
   }
 
@@ -1521,6 +1579,7 @@ export class Game {
       this.seedFrac -= extra;
     }
     this.stats.seeds = this.seeds;
+    this.charge = Math.min(CHARGE, this.charge + 1);
     this.combo++;
     this.comboT = comboWindow(this.perk);
     this.stats.bestCombo = Math.max(this.stats.bestCombo, this.combo);
@@ -1630,7 +1689,7 @@ export class Game {
     r.root.rotation.z = damp(r.root.rotation.z, -turn * 0.32, 18, dt);
     r.root.rotation.y = damp(r.root.rotation.y, -turn * 0.24, 16, dt);
     this.placeRunnerShadow(r, pose, yOff);
-    const blink = p.invuln > 0 && !pw.tai && !pw.tembo && Math.floor(this.time * 14) % 2 === 0;
+    const blink = !this.rush && p.invuln > 0 && !pw.tai && !pw.tembo && Math.floor(this.time * 14) % 2 === 0;
     r.root.visible = !blink;
   }
 
@@ -1724,7 +1783,7 @@ export class Game {
     if (this.chaseT <= 0) this.introChase = false;
     // the opening chase fans the pack out wide and a little back, clear of the camera's view of
     // the runner; after a stumble they close right in behind, which is meant to feel like a threat
-    const intro = this.introChase && !dying;
+    const intro = (this.introChase || (this.packShot && !this.rush)) && !dying;
     const target = dying ? 1.3 : intro ? 2.6 : this.chaseT > 0 ? 1.15 : 18;
     this.chaseDist = damp(this.chaseDist, target, dying ? 2.5 : this.chaseT > 0 ? 2.5 : 0.8, dt);
     const side = p.x > 0.5 ? -1 : 1; // the open side of the trail
@@ -1808,6 +1867,11 @@ export class Game {
       const follow = THREE.MathUtils.clamp(0.72 + (view - 1) * 0.6, 0.6, 0.95);
       tp.set(p.x * follow, lerp(1.3 + 3.0 * near + p.y * 0.55, p.y + 3.4, fly) + ride, 7.4 * near + fly * 0.4);
       tl.set(p.x * 0.85, lerp(1.25 + p.y * 0.6, p.y - 1.2, fly), -9);
+      if (this.state === 'running' && this.packShot && !this.rush) {
+        // Widen the chase without swinging the controls around.
+        tp.z += 0.65;
+        tp.y += 0.32;
+      }
       k = 8;
       if (this.state === 'dying' || this.state === 'over') {
         // swing round in front of the runner to show the pack closing in
@@ -1833,7 +1897,7 @@ export class Game {
       cam.position.y += rand(-s, s);
     }
     cam.lookAt(this.camLook);
-    const fovTarget = this.baseFov + (this.camMode === 'run' && this.state === 'running' ? Math.min(8, (this.speed - 15) * 0.3) + (this.powers.duma ? 8 : 0) : 0);
+    const fovTarget = this.baseFov + (this.camMode === 'run' && this.state === 'running' ? Math.min(8, (this.speed - 15) * 0.3) + (this.powers.duma || this.rush ? 8 : this.packShot ? 4 : 0) : 0);
     if (Math.abs(cam.fov - fovTarget) > 0.05) {
       cam.fov = damp(cam.fov, fovTarget, 3, dt);
       cam.updateProjectionMatrix();
