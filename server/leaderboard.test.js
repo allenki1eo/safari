@@ -1236,3 +1236,31 @@ test('shop with payment links: no API key, the signed webhook carries the order 
     }
   }
 });
+
+test('Savanna Cup sums three best Dar days and crowns the previous quarter', async () => {
+  await withDb(async () => {
+    const at = iso => setLeaderboardClock(() => new Date(iso));
+    const cup = async me => (await handleScoreRequest('GET', undefined, { board: 'season', from: 0, me })).body;
+    const run = (token, name, score, extra = {}) => post({ token, name, score, distance: 1000, duration: 60, runner: 'zuri', ...extra });
+    at('2026-10-01T08:00:00Z');
+    await run(T.juma, 'Juma', 1000);
+    await run(T.juma, 'Juma', 2000);
+    await run(T.neema, 'Neema', 10000, { mult: 20 });
+    await run(T.thief, 'Thief', 90000, { distance: 500000 });
+    for (const [day, score] of [[2, 3000], [3, 4000], [4, 1000]]) {
+      at(`2026-10-0${day}T08:00:00Z`);
+      await run(T.juma, 'Juma', score);
+    }
+    const live = await cup();
+    assert.equal(live.period, '2026 Q4');
+    assert.equal(live.endsAt, Date.parse('2026-12-31T21:00:00Z'));
+    assert.deepEqual(live.top.map(r => [r.name, r.score, r.days]), [['Juma', 9000, 3], ['Neema', 5000, 1]]);
+    assert.equal((await cup(live.top[1].id)).you.rank, 2);
+    at('2026-12-31T21:00:00Z');
+    const next = await cup();
+    assert.equal(next.period, '2027 Q1');
+    assert.equal(next.total, 0);
+    assert.equal(next.champion.name, 'Juma');
+    assert.equal(next.champion.score, 9000);
+  });
+});

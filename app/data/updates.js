@@ -5,6 +5,16 @@
  */
 export const UPDATES = [
   {
+    id: '2026-12-career',
+    emoji: '🏅',
+    title: 'Train your runner',
+    items: [
+      'Open Profile to track daily and weekly goals and earn bonus XP.',
+      'Choose a skill path at level 2. Unlock Alfajiri at level 3 and Kilele at level 6.',
+      'Enter the Savanna Cup by posting scores. Your best three days count.',
+    ],
+  },
+  {
     id: '2026-10-13-okapi',
     emoji: '🐒',
     title: 'New animals on the trail',

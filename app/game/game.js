@@ -1,3 +1,4 @@
+import { training } from '../data/career.js';
 import { CHARGE, checkShortcut, dailyTrailKey, hasTrailEvents, eventAt, trailEvent, useSkill } from './trail.js';
 import { portraitFrame } from './showcase.js';
 import { comboBonus, comboWindow, pullSeeds } from './combo.js';
@@ -255,6 +256,8 @@ export class Game {
     this.combo = 0;
     this.comboT = 0;
     this.charge = 0;
+    this.chargeLimit = CHARGE;
+    this.skillExtra = 0;
     this.rush = 0;
     this.trail = null;
     this.eventIndex = 0;
@@ -325,6 +328,9 @@ export class Game {
     }
     this.world.setDay(this.day);
     this.world.reset(this.J);
+    const trained = training(save.career, this.runnerId, this.dailyRun || this.linkedRoute != null);
+    this.chargeLimit -= trained.discount;
+    this.skillExtra = trained.extra;
     this.runId = (this.runId ?? 0) + 1;
     this.state = 'running';
     this.camMode = 'run';
@@ -433,7 +439,7 @@ export class Game {
         this.haptic(25);
         audio.powerup();
         this.fx.sparkle(this.p.x, this.p.y + 1, 0, 0xffd564, 16);
-      } else if (this.charge === CHARGE && this.freeze <= 0) {
+      } else if (this.charge === this.chargeLimit && this.freeze <= 0) {
         this.emit('shout', { text: t('Boost already active'), sub: t('Skill saved for later') });
       }
       return;
@@ -1579,7 +1585,7 @@ export class Game {
       this.seedFrac -= extra;
     }
     this.stats.seeds = this.seeds;
-    this.charge = Math.min(CHARGE, this.charge + 1);
+    this.charge = Math.min(this.chargeLimit, this.charge + 1);
     this.combo++;
     this.comboT = comboWindow(this.perk);
     this.stats.bestCombo = Math.max(this.stats.bestCombo, this.combo);

@@ -129,6 +129,13 @@ function wear(def, outfit) {
     journey: { sleeve: 1, hem: 2, shukaPat: { type: PAT.check, color: def.accent, scale: 16 }, gear: ['shuka', 'backpack', 'sandals'] },
   };
   const cut = cuts[outfit];
+  if (def.legendary === 'dawn') {
+    cut.shirtPat = { type: PAT.zigzag, color: def.accent, scale: 12 };
+    cut.gear = ['goldshoes'];
+  } else if (def.legendary === 'summit') {
+    cut.shukaPat = { type: PAT.diagonal, color: def.accent, scale: 14 };
+    cut.gear = ['shuka', 'glowshoes'];
+  }
   if (!cut) return own;
   const plain = { shirtPat: null, pantsPat: null, sockPat: null, socks: null, vest: null, shirt: null };
   return { ...own, ...plain, ...cut, gear: [...own.gear.filter((k) => OWN.has(k)), ...cut.gear] };

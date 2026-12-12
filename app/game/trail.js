@@ -23,8 +23,9 @@ export const SKILLS = {
 };
 
 export function useSkill(game) {
-  if (game.state !== 'running' || game.charge < CHARGE || game.freeze > 0) return false;
-  const effects = Object.entries(SKILLS[game.runnerId]);
+  if (game.state !== 'running' || game.charge < (game.chargeLimit ?? CHARGE) || game.freeze > 0) return false;
+  const effects = Object.entries(SKILLS[game.runnerId]).map(([id, seconds]) =>
+    [id, seconds ? seconds + (game.skillExtra ?? 0) : 0]);
   if (effects.every(([id, duration]) => id !== 'wind' && game.boosts[id] >= duration)) return false;
   game.charge = 0;
   for (const [id, duration] of effects) {

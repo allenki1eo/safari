@@ -1,10 +1,12 @@
-import { MISSION_POOL, ALLY_IDS, EARNED_HEARTS, outfitId } from './content.js';
+import { mergeCareer, mastery } from './career.js';
+import { MISSION_POOL, ALLY_IDS, EARNED_HEARTS, wearable } from './content.js';
 import { REGIONS, regionIndexAt } from './regions.js';
 import { darDay, shiftDarDay } from './daily.js';
 
 const KEY = 'kimbia.save.v1';
 
 const defaults = () => ({
+  career: { runners: {} },
   seeds: 0,
   best: 0,
   bestDistance: 0,
@@ -41,13 +43,18 @@ export function fromJourneyV1(index) {
   return Math.max(0, REGIONS.findIndex((r) => r.id === id));
 }
 
+function restoreCareer(data) {
+  data.career = mergeCareer(data.career);
+  if (!wearable(data.side, mastery(data.career)).some(o => o.id === data.outfit)) data.outfit = 'kit';
+}
+
 function read() {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const stored = JSON.parse(raw);
       const data = { ...defaults(), ...stored };
-      data.outfit = outfitId(data.outfit);
+      restoreCareer(data);
       // saves from the 8-region journey hold indexes into that map; carry them over by region
       if (!stored.journey) {
         for (const k of ['regionMax', 'startRegion', 'mapSeen']) if (k in stored) data[k] = fromJourneyV1(stored[k]);
@@ -102,6 +109,7 @@ export function importSave(data, extra = {}) {
   const merged = { ...defaults(), ...incoming, ...keep, ...extra };
   if (typeof merged.seeds !== 'number' || !Number.isFinite(merged.seeds) || merged.seeds < 0) merged.seeds = 0;
   for (const k of Object.keys(save)) delete save[k];
+  restoreCareer(merged);
   Object.assign(save, merged);
   persist();
   return true;
@@ -118,6 +126,7 @@ export function mergeSaves(local, cloud) {
   const MAX = ['seeds', 'best', 'bestDistance', 'runs', 'missionLevel', 'regionMax', 'charms', 'chapterSeen', 'mapSeen'];
   for (const k of MAX) out[k] = Math.max(Number(local?.[k]) || 0, Number(cloud?.[k]) || 0);
   const union = (a, b) => [...new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])])];
+  out.career = mergeCareer(local?.career, cloud.career);
   out.owned = union(local?.owned, cloud?.owned);
   out.upgrades = { ...(local?.upgrades ?? {}) };
   for (const [k, v] of Object.entries(cloud?.upgrades ?? {})) out.upgrades[k] = Math.max(Number(out.upgrades[k]) || 0, Number(v) || 0);

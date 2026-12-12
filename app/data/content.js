@@ -115,13 +115,26 @@ for (const side of Object.values(DERBY.sides)) {
   OUTFITS.push({ id: `derby-${side.id}`, name: side.short, line: `Limited Kariakoo Derby kit · ${side.name}.`, limited: side.id });
 }
 
-export const outfitId = (id) => (OUTFITS.some((o) => o.id === id) ? id : OUTFITS[0].id);
+export const LEGENDS = [
+  { id: 'dawn', name: 'Alfajiri', level: 3, line: 'Sunrise gold and indigo racing stripes.', cut: 'jersey', shirt: 0x241856, accent: 0xffbe32, pants: 0x17132d },
+  { id: 'summit', name: 'Kilele', level: 6, line: 'A glacier-blue shuka with silver trim.', cut: 'journey', shirt: 0x144873, accent: 0xc7f9ff, pants: 0x092641 },
+];
+
+export const outfitId = (id) => (OUTFITS.some((o) => o.id === id) || LEGENDS.some(o => o.id === id) ? id : OUTFITS[0].id);
 
 /** Outfits this player may wear: the everyday ones, plus their side's derby kit. */
-export const wearable = (side) => OUTFITS.filter((o) => !o.limited || o.limited === side);
+export const wearable = (side, highest = 1) => [
+  ...OUTFITS.filter(o => !o.limited || o.limited === side),
+  ...LEGENDS.filter(o => highest >= o.level),
+];
 
 /** A derby kit is the football jersey in the side's colours: the runner to dress, and the cut. */
 export function dressFor(def, outfit) {
+  const legend = LEGENDS.find(o => o.id === outfit);
+  if (legend) {
+    const { shirt, accent, pants, cut } = legend;
+    return [{ ...def, shirt, accent, pants, shoes: accent, scarf: shirt, scarfPattern: accent, socks: accent, legendary: legend.id }, cut];
+  }
   const side = OUTFITS.find((o) => o.id === outfit)?.limited;
   const kit = side && DERBY.sides[side];
   if (!kit) return [def, outfit];
