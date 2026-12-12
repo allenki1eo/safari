@@ -16,6 +16,13 @@ export const RUNNERS = [
     accent: 0x1b998b, head: 'cap', socks: 0x1b998b, shorts: true, wristband: 0x1b998b,
   },
   {
+    id: 'bahati', name: 'Bahati', title: 'The Mwanza Courier', cost: 1000, emoji: '🌊', country: 'tz',
+    perk: { id: 'current', icon: '🧲', name: 'Lake current', desc: 'Each close call draws seeds from every lane for 3 seconds.' },
+    bio: 'Bahati races the ferry along the shore of Lake Victoria. Today she has a parcel for the captain.',
+    skin: 0x5a3620, shirt: 0x007e89, pants: 0x112f48, shoes: 0xff7846, hair: 0x120c08,
+    accent: 0xff7846, head: 'braids', backpack: 0xff7846, wristband: 0xffda73, shorts: true,
+  },
+  {
     id: 'neema', name: 'Neema', title: 'Keeper of Beads', cost: 1500, emoji: '📿', country: 'tz',
     perk: { id: 'shield', icon: '🛡️', name: 'Lucky beads', desc: 'Every run starts with a free shield.' },
     bio: 'Her beadwork tells the story of the migration. She means to finish it.',

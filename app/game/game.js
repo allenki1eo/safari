@@ -1,3 +1,4 @@
+import { comboBonus, comboWindow, pullSeeds } from './combo.js';
 import * as THREE from 'three';
 import { curve, bend, bakeRigid, finishProp, time as timeU, runnerShadowTexture } from './materials.js';
 import { makeChannel, makeRiverSpan } from './river.js';
@@ -45,7 +46,6 @@ const PRIZES = [
 const PRIZE_WEIGHT = PRIZES.reduce((s, p) => s + p.w, 0);
 const JUMP_BUFFER = 0.16; // a jump pressed this long before landing still happens
 const COYOTE = 0.1; // and one pressed this long after running off a roof
-const COMBO_STEPS = [[10, 50], [25, 150], [50, 400], [100, 1000], [200, 2500]];
 const WARN_ICONS = { rhino: '🦏', buffalo: '🐃', wildebeest: '🦬', rockfall: '🪨', coconut: '🥥', crossing: '🐘', truck: '🚚', scooter: '🛵', lion: '🦁' };
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (n) => (Math.random() * n) | 0;
@@ -563,8 +563,7 @@ export class Game {
       }
     }
     if (this.chaseT > 0) this.chaseT -= dt;
-    if (this.comboT > 0) this.comboT -= dt;
-    else if (this.combo) {
+    if (this.combo && (this.comboT -= dt) <= 0) {
       this.combo = 0;
       this.emit('combo', 0);
     }
@@ -817,7 +816,7 @@ export class Game {
       if (!o.passed && this.D > o.wz + o.len / 2) {
         o.passed = true;
         if (!o.specialMiss && Math.abs(p.x - ox) < 2.8 && Math.abs(p.x - ox) > 1.5 && p.laneT < 0.45 && KINDS[o.kind].pass === 'hard') {
-          this.stats.nearMiss++;
+          this.recordCloseCall();
           this.emit('shout', { text: t('Close call!'), sub: pick(SHOUTS) });
           this.score += 50 * multiplier();
           this.slowmo = 0.22;
@@ -926,6 +925,11 @@ export class Game {
   }
 
   /** Holds the trail for a beat and keeps that moment for the share card. */
+  recordCloseCall() {
+    this.stats.nearMiss++;
+    if (this.perk === 'current') pullSeeds(this, 3);
+  }
+
   noteNearMiss(kind, obstacle) {
     if (this.state !== 'running' || this.freeze > 0) return;
     const spec = nearMissSpec(kind);
@@ -933,7 +937,7 @@ export class Game {
     if (obstacle) obstacle.specialMiss = true;
     this.freeze = 0.62;
     this.cardMoment = spec;
-    this.stats.nearMiss++;
+    this.recordCloseCall();
     this.score += 50 * multiplier();
     if (kind === 'wildebeest' && obstacle?.mesh) obstacle.pump = 2.15;
     if (kind === 'lion') this.shake = Math.max(this.shake, 0.28);
@@ -1322,6 +1326,7 @@ export class Game {
     if (id === 'wind') this.kimbunga();
     else {
       this.boosts[id] = this.boostDur(id);
+      if (id === 'magnet') this.magnetDuration = this.boosts[id];
       this.emit('boost', { id, on: true });
     }
     this.emit('prize', { emoji: def.emoji, title: def.name, sub: def.line });
@@ -1484,13 +1489,14 @@ export class Game {
     }
     this.stats.seeds = this.seeds;
     this.combo++;
-    this.comboT = this.perk === 'combo' ? 1.35 : 0.9;
+    this.comboT = comboWindow(this.perk);
     this.stats.bestCombo = Math.max(this.stats.bestCombo, this.combo);
     this.score += 5 * multiplier() * (this.powers.simba ? 2 : 1) * (this.boosts.score ? 2 : 1);
-    const step = COMBO_STEPS.find(([n]) => n === this.combo);
-    if (step) {
-      this.score += step[1] * multiplier();
-      this.emit('shout', { text: t('Combo ×{n}!', { n: this.combo }), sub: `+${(step[1] * multiplier()).toLocaleString()}` });
+    const bonus = comboBonus(this.combo) * multiplier();
+    if (bonus) {
+      this.score += bonus;
+      pullSeeds(this, 1.5);
+      this.emit('shout', { text: t('Combo ×{n}!', { n: this.combo }), sub: `+${bonus.toLocaleString()} · 🧲 Sumaku` });
       audio.chime();
     }
     this.emit('combo', this.combo);
