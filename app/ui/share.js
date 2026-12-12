@@ -96,17 +96,26 @@ export async function makeCard(run) {
   g.fill();
   g.font = '800 40px Nunito, sans-serif';
   g.fillStyle = '#ffe08a';
-  g.fillText(run.caught ? t('I OUTRAN FISI FOR') : t('I RAN'), W / 2, 440);
-  g.font = '170px "Lilita One", sans-serif';
-  g.fillStyle = '#ffffff';
-  g.fillText(`${run.distance.toLocaleString()}m`, W / 2, 610);
-  g.font = '800 44px Nunito, sans-serif';
-  g.fillStyle = '#ffc940';
-  g.fillText(run.rank ? t('Today #{n}', { n: run.rank }) : t('★ {n} points', { n: run.score.toLocaleString() }), W / 2, 690);
-  const miss = run.nearMiss?.line ? `${run.nearMiss.line} · ${run.nearMiss.shout}` : t('Clean run');
-  g.font = '800 32px Nunito, sans-serif';
-  g.fillStyle = 'rgba(255,244,222,0.8)';
-  g.fillText(miss, W / 2, 740);
+  if (run.badge) {
+    g.fillText(save.name || t('Kimbia runner'), W / 2, 440, 760);
+    g.font = '130px sans-serif';
+    g.fillText(run.badge.icon, W / 2, 595);
+    g.font = '68px "Lilita One", sans-serif';
+    g.fillStyle = '#fff4de';
+    g.fillText(run.badge.label, W / 2, 705, 760);
+  } else {
+    g.fillText(run.caught ? t('I OUTRAN FISI FOR') : t('I RAN'), W / 2, 440);
+    g.font = '170px "Lilita One", sans-serif';
+    g.fillStyle = '#ffffff';
+    g.fillText(`${run.distance.toLocaleString()}m`, W / 2, 610);
+    g.font = '800 44px Nunito, sans-serif';
+    g.fillStyle = '#ffc940';
+    g.fillText(run.rank ? t('Today #{n}', { n: run.rank }) : t('★ {n} points', { n: run.score.toLocaleString() }), W / 2, 690);
+    const miss = run.nearMiss?.line ? `${run.nearMiss.line} · ${run.nearMiss.shout}` : t('Clean run');
+    g.font = '800 32px Nunito, sans-serif';
+    g.fillStyle = 'rgba(255,244,222,0.8)';
+    g.fillText(miss, W / 2, 740);
+  }
 
   // call to action
   g.font = '72px "Lilita One", sans-serif';
@@ -202,4 +211,23 @@ export async function shareRun(run) {
   } catch {
     return 'downloaded';
   }
+}
+
+export async function shareBadge(icon, label) {
+  const blob = await makeCard({ chapter: 0, badge: { icon, label } });
+  if (!blob) throw Error('PNG unavailable');
+  const file = new File([blob], 'kimbia-badge.png', { type: 'image/png' });
+  if (navigator.share && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ title: 'Kimbia · ' + label, files: [file] });
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }

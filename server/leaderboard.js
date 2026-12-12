@@ -1,3 +1,4 @@
+import { community, weekendScore } from './community.js';
 /**
  * Server-only leaderboard. Imported by the Vercel route and the Vite dev
  * middleware. Do not import this module from app/ — it reads TURSO_AUTH_TOKEN.
@@ -18,7 +19,7 @@ import { claimReferrals, inviterOf, qualifyReferral, recordReferral, socialLinks
 loadLocalEnv();
 
 // Applied in order on first use; every statement is idempotent.
-const SCHEMA_SQL = ['001_scores.sql', '002_players.sql', '003_daily.sql', '004_challenges.sql', '005_transfers.sql', '006_accounts.sql', '007_prizes.sql', '008_push.sql', '009_derby.sql', '010_banned.sql', '011_inbox.sql', '012_fair_play.sql', '013_referrals.sql', '014_seen.sql', '015_payments.sql']
+const SCHEMA_SQL = ['001_scores.sql', '002_players.sql', '003_daily.sql', '004_challenges.sql', '005_transfers.sql', '006_accounts.sql', '007_prizes.sql', '008_push.sql', '009_derby.sql', '010_banned.sql', '011_inbox.sql', '012_fair_play.sql', '013_referrals.sql', '014_seen.sql', '015_payments.sql', '016_community.sql']
   .map((file) => readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'))
   .join('\n');
 export const TOKEN_RE = /^[a-f0-9]{64}$/;
@@ -392,6 +393,7 @@ export async function submitScore(body, ctx = null) {
   // The all-time row above is unchanged. Today's rank is only here so the
   // share card can show where this run sits on the daily board.
   const daily = v.score > 0 ? await recordDaily(db, id, v) : null;
+  if (v.score > 0) await weekendScore(db, id, v, darDay(now()));
   const derby = v.score > 0 || v.side ? await derbyRun(db, id, v, v.side) : null;
   return { status: 200, body: { entry: { ...mapRow(player, rank), improved, run: v.score }, top, daily, derby } };
 }
@@ -545,6 +547,7 @@ export async function handleScoreRequest(method, body, query, ctx = null) {
       if (paged) return { status: 200, body: await allTimePage(paged) };
       return { status: 200, body: { top: await listTop() } };
     }
+    if (method === 'POST' && body?.action === 'community') return await community(body);
     if (method === 'POST' && body?.action === 'prizes') return await claimPrizes(body);
     if (method === 'POST' && body?.action === 'side') return await pickSide(body);
     if (method === 'POST' && body?.action === 'check') return await checkName(body);

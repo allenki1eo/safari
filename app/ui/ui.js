@@ -1,3 +1,4 @@
+import { openCommunity } from './community.js';
 import { careerSummary, openCareer } from './career.js';
 import { levelOf, mastery, recordRun } from '../data/career.js';
 import { CHARGE, SKILLS } from '../game/trail.js';
@@ -183,6 +184,7 @@ export class UI {
     });
     game.on('shout', (s) => this.shout(s));
     game.on('over', (r) => this.onOver(r));
+    game.on('raceFinish', () => this.duel?.report());
     game.on('pause', () => this.showPause());
     game.on('warn', (w) => this.onWarn(w));
     game.on('combo', (n) => this.onCombo(n));
@@ -253,10 +255,11 @@ export class UI {
         <div class="title-bottom">
           <div class="trail-brief">
             ${this.challengeCardHtml() || this.inviteCardHtml()}
-            <button class="career-link" data-act="career" data-click>
+            <div class="profile-pair"><button class="career-link" data-act="career" data-click>
               <span>🏅 ${t('Profile')} · ${esc(RUNNERS.find(r => r.id === save.runner)?.name ?? 'Zuri')}</span>
               <strong>${t('Level {n}', { n: levelOf(save.career.runners[save.runner]?.xp) })} ›</strong>
             </button>
+            <button class="career-link social-entry" data-act="community" data-click>⚡ ${t('Community')}</button></div>
             ${derbyShown() ? this.derbyCardHtml() : `<button class="prize-ribbon" data-act="board" data-click>
               <span class="gift">🎁</span>
               <span class="what" data-daily-place>${t("Today's #1 wins {n}", { n: `<b>${fmt(PRIZES.day[0])}</b>` })}<i class="seed"></i></span>
@@ -297,6 +300,7 @@ export class UI {
       else if (act === 'daily') this.playDaily();
       else if (act === 'week') this.showBoard('week');
       else if (act === 'settings') this.settings();
+      else if (act === 'community') openCommunity(this, ICON.back);
       else if (act === 'career') openCareer(this, 'Runner', save.runner, ICON.back);
       else if (act === 'runners') this.runners();
       else if (act === 'store') this.shopSheet();
@@ -327,7 +331,7 @@ export class UI {
     // the daily reward greets you on the title screen only; it never opens over a run
     if (save.introSeen && dailyDue()) {
       this.nudgedThisVisit = true; // the reward takes this visit's one pop-up slot
-      setTimeout(() => this.daily(), 600);
+      setTimeout(() => { if (this.onTitle()) this.daily(); }, 600);
     }
     this.maybeShowWhatsNew();
     this.paintInboxCount(el);
@@ -438,6 +442,18 @@ export class UI {
   }
 
   /* --------------------------------------------------------------- run */
+  beginDuel(room) {
+    audio.unlock();
+    this.game.linkedStart = 0;
+    this.game.linkedRoute = 'r3' + room.code.slice(0, 7).toLowerCase();
+    this.game.setGhost(null);
+    this.show($('<div class="screen" style="pointer-events:none"></div>'));
+    this.buildHud();
+    this.hud.classList.add('duel-hud');
+    this.hud.insertAdjacentHTML('beforeend', '<div class="live-gap"></div>');
+    this.game.start({ live: true });
+  }
+
   startRun(opts = {}) {
     audio.unlock();
     this.wantDaily = !!opts.daily;
@@ -558,7 +574,7 @@ export class UI {
     const d = Math.floor(g.D);
     if (d !== this.last.d) {
       this.last.d = d;
-      E.dist.textContent = g.dailyRun && g.finishAt
+      E.dist.textContent = g.finishAt
         ? t('{done} / {total} m', { done: fmt(Math.min(d, g.finishAt)), total: fmt(g.finishAt) })
         : `${fmt(d)}m`;
     }
@@ -600,7 +616,7 @@ export class UI {
       }
     }
     // missions — checked a few times per second
-    if ((this.missionTick += 1) % 20 === 0) {
+    if (!g.live && (this.missionTick += 1) % 20 === 0) {
       for (const done of checkMissions(g.stats)) this.toast('🎯', `<b>${t('Mission complete!')}</b><br>${esc(missionText(done))}<br><span class="toast-reward">+${fmt(done.reward)} <span class="seed"></span> ${t('to collect at the finish')}</span>`);
     }
   }
@@ -869,6 +885,15 @@ export class UI {
 
   /* ------------------------------------------------------------- pause */
   showPause() {
+    if (this.duel) {
+      const el = $(`<div class="duel-pause"><p>${t('The race clock keeps running.')}</p>
+        <button class="btn" data-resume>${t('Resume race')}</button>
+        <button class="btn" data-leave>${t('Leave race')}</button></div>`);
+      el.querySelector('[data-resume]').onclick = () => { el.remove(); this.game.resume(); };
+      el.querySelector('[data-leave]').onclick = () => this.duel?.leave();
+      this.hud.appendChild(el);
+      return;
+    }
     const ms = ensureMissions();
     // sits at the top over a light scrim, so the runner stays in view while Player size changes
     const el = $(`
@@ -944,6 +969,7 @@ export class UI {
   }
 
   onOver(run) {
+    if (this.duel) return this.duel.report();
     if (run.finished) return this.results(run);
     const cost = this.reviveCost();
     const seedsOk = this.game.revives < REVIVE_COSTS.length && save.seeds + run.seeds >= cost;
@@ -3128,7 +3154,7 @@ export class UI {
 
   /** True while the title screen is what the player sees (no run, no other modal on top). */
   onTitle() {
-    return this.game.state === 'menu' && !!this.screen?.classList.contains('title') && !document.querySelector('.modal-wrap, .career, .lb-screen');
+    return this.game.state === 'menu' && !!this.screen?.classList.contains('title') && !document.querySelector('.modal-wrap, .career, .lb-screen, .community');
   }
 
   /* ------------------------------------------------------------------ shop */

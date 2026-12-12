@@ -1264,3 +1264,86 @@ test('Savanna Cup sums three best Dar days and crowns the previous quarter', asy
     assert.equal(next.champion.score, 9000);
   });
 });
+
+const social = (token, op, args = {}) => post({ action: 'community', token, op, ...args });
+const weekendRun = score => post({ token: T.juma, name: 'Juma', score, distance: 900, duration: 60, mult: 2 });
+
+test('Community counts one weekend best per runner across team changes, using Dar time', async () => {
+  await withDb(async () => {
+    let ms = Date.parse('2026-12-11T20:59:59Z');
+    setLeaderboardClock(() => new Date(ms));
+    await weekendRun(4000);
+    await post({ token: T.neema, name: 'Neema', score: 100, distance: 60 });
+    const call = (op, args) => social(T.juma, op, args);
+    assert.equal((await social(T.thief, 'home')).status, 403);
+    const { body } = await call('createClub', { name: 'Simba' });
+    assert.equal(body.period.active, false);
+    const joined = await social(T.neema, 'joinClub', { code: body.me.club });
+    assert.equal(joined.body.members.length, 2);
+    await call('profile', { emblem: '🦁', region: 'Arusha' });
+    ms += 1000;
+    await weekendRun(9000);
+    await call('profile', { emblem: '🦁', region: 'Shinyanga' });
+    await weekendRun(8000);
+    const home = (await call('home')).body;
+    assert.equal(home.period.saturday, '2026-12-12');
+    assert.equal(home.regions[0].name, 'Arusha');
+    assert.equal(home.clubs[0].score, 9000);
+    await weekendRun(9500);
+    await call('leaveClub');
+    ms += 48 * 3600000;
+    await weekendRun(9900);
+    const recap = (await call('home')).body;
+    assert.equal(recap.period.active, false);
+    assert.equal(recap.regions.length, 1);
+    assert.equal(recap.regions[0].name, 'Shinyanga');
+    assert.equal(recap.clubs[0].score, 9500);
+    assert.equal(recap.me.club, null);
+  });
+});
+
+test('Friends consent, private invitations, live distance, spectators, crashes and timeouts', async () => {
+  await withDb(async () => {
+    let ms = Date.now();
+    setLeaderboardClock(() => new Date(ms));
+    for (const name of ['Juma', 'Neema', 'Amani']) {
+      await post({ token: T[name.toLowerCase()], name, score: 100, distance: 60 });
+    }
+    const a = (op, args) => social(T.juma, op, args);
+    const b = (op, args) => social(T.neema, op, args);
+    const { me, friends } = (await a('request', { name: 'Neema' })).body;
+    const id = friends[0].id;
+    assert.equal((await a('accept', { id })).body.friends[0].accepted, 0);
+    assert.equal((await b('accept', { id: me.id })).body.friends[0].accepted, 1);
+    const launch = async () => {
+      const { code } = (await a('host', { invite: id })).body;
+      assert.equal((await b('home')).body.invites[0].code, code);
+      assert.equal((await social(T.amani, 'join', { code })).status, 409);
+      assert.equal((await b('join', { code })).body.slot, 'b');
+      assert.equal((await b('start', { code })).status, 403);
+      assert.equal((await a('start', { code })).body.start, ms + 6000);
+      assert.equal((await a('tick', { code, distance: 0 })).status, 400);
+      ms += 26000;
+      return code;
+    };
+    let code = await launch();
+    const watch = async () => (await social(null, 'watch', { code })).body;
+    assert.equal((await social(T.amani, 'tick', { code, distance: 50 })).status, 403);
+    await b('tick', { code, distance: 200 });
+    await b('tick', { code, distance: 50 });
+    assert.equal((await watch()).b.distance, 200);
+    assert.equal((await watch()).slot, null);
+    await a('tick', { code, distance: 500 });
+    assert.equal((await b('tick', { code, distance: 500 })).body.winner, 'a');
+    assert.equal((await b('home')).body.friends[0].losses, 1);
+    code = await launch();
+    await a('tick', { code, distance: 150, out: true });
+    await b('tick', { code, distance: 160, out: true });
+    assert.equal((await watch()).winner, 'b');
+    code = await launch();
+    await a('tick', { code, distance: 20 });
+    ms += 71000;
+    assert.equal((await watch()).winner, 'a');
+    assert.equal((await a('remove', { id })).body.friends.length, 0);
+  });
+});
