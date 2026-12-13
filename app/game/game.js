@@ -1,3 +1,4 @@
+import { FootShadows, frameRun } from './cinematic.js';
 import { signatures, placeSpark } from './signature.js';
 import { training } from '../data/career.js';
 import { CHARGE, advanceSkill, checkShortcut, dailyTrailKey, hasTrailEvents, eventAt, trailEvent, useSkill } from './trail.js';
@@ -92,6 +93,9 @@ export class Game {
     this.camera.position.set(3, 2, 4);
 
     this.world = new World(this.scene);
+    this.footShadows = new FootShadows(this.scene);
+    this.motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.shadowInverse = new THREE.Quaternion();
     this.fx = new Particles(this.scene);
     this.fx.camera = this.camera;
     this.look = new Look(this.renderer, this.scene, this.camera, this.world, detectQuality(save.quality));
@@ -565,6 +569,7 @@ export class Game {
     else if (this.state === 'menu') this.updateMenu(dt);
 
     if (this.state !== 'paused') {
+      if (this.state !== 'running' && this.state !== 'menu') this.footShadows.mesh.visible = false;
       this.world.update(dt, this.J, this.camera, this.time, this.state === 'running');
       this.world.setTime(this.J, dt, this.state === 'menu' ? 0 : this.D);
       if (this.world.lastRain < 0.2) this.thunderPlayed = false;
@@ -636,8 +641,7 @@ export class Game {
     r.root.rotation.set(0, preview ? damp(r.root.rotation.y, angle, 8, dt) : angle, 0);
     r.root.visible = true;
     r.update(dt, sprint ? 18 : 0, pose);
-    this.placeRunnerShadow(r, pose, 0);
-    r.shadow.position.y -= r.root.position.y;
+    this.placeRunnerShadow(r, pose);
     for (const c of this.chasers) c.root.visible = false;
     // drift the world gently so the herds and clouds feel alive
     this.D += dt * 1.2;
@@ -1188,7 +1192,7 @@ export class Game {
     }
     this.runner.update(dt, 0, 'dead');
     this.runner.root.position.set(p.x, p.y, 0);
-    this.runner.shadow.position.y = 0.03;
+    this.placeRunnerShadow(this.runner, 'dead', ground);
     this.runner.shadow.visible = !this.sinking;
     this.runner.root.visible = true;
     this.speed = damp(this.speed, 0, 5, dt);
@@ -1837,9 +1841,9 @@ export class Game {
     const turn = THREE.MathUtils.clamp((LANES[p.lane] - p.x) / LANE_W, -1, 1);
     r.root.rotation.z = damp(r.root.rotation.z, -turn * 0.32, 18, dt);
     r.root.rotation.y = damp(r.root.rotation.y, -turn * 0.24, 16, dt);
-    this.placeRunnerShadow(r, pose, yOff);
     const blink = !this.rush && p.invuln > 0 && !pw.tai && !pw.tembo && Math.floor(this.time * 14) % 2 === 0;
     r.root.visible = !blink;
+    this.placeRunnerShadow(r, pose);
   }
 
   /**
@@ -1847,16 +1851,14 @@ export class Game {
    * from the sun as they jump, stretches out behind them in a slide, and grows into Tembo's
    * shadow on a ride. When Tai carries them it's a faint smudge far below.
    */
-  placeRunnerShadow(r, pose, yOff) {
-    const p = this.p;
+  placeRunnerShadow(r, pose, ground = this.p.ground || 0) {
     const s = r.shadow;
     if (!s.userData.own) {
       s.material = s.material.clone(); // its own opacity and a darker blob, apart from the others
       s.material.map = runnerShadowTexture();
       s.userData.own = true;
     }
-    const ground = p.ground || 0;
-    const h = Math.max(0, p.y - ground) + (pose === 'fly' ? 6 : 0);
+    const h = Math.max(0, r.root.position.y - ground - (pose === 'ride' ? 1.95 : 0)) + (pose === 'fly' ? 6 : 0);
     const lift = Math.min(h, 6);
     const shrink = 1 / (1 + lift * 0.28);
     const slide = pose === 'slide';
@@ -1869,8 +1871,13 @@ export class Game {
     const k = Math.min(0.6, 0.25 / Math.max(0.2, sun.y)); // low sun, longer reach (kept modest)
     const ox = Math.max(-1.2, Math.min(1.2, -sun.x * lift * k));
     const oz = Math.max(-1.6, Math.min(1.6, -sun.z * lift * k));
-    s.position.set(ox, 0.03 - p.y - yOff + ground, (slide ? 0.55 : 0) + oz);
-    const base = this.look?.quality === 'high' ? 0.55 : 1;
+    // Cancel the parent's lean so the plane never tips through the trail.
+    const inv = this.shadowInverse.copy(r.root.quaternion).invert();
+    s.quaternion.copy(inv);
+    s.rotateX(-Math.PI / 2);
+    s.position.set(ox, 0.046 + ground - r.root.position.y, (slide ? 0.55 : 0) + oz).applyQuaternion(inv);
+    this.footShadows.update(r, ground, pose);
+    const base = (this.look?.quality === 'high' ? 0.48 : 0.82) * (1 - 0.28 * (this.world.lastRain ?? 0));
     s.material.opacity = base * (pose === 'fly' ? 0.25 : 1 - Math.min(0.7, lift * 0.15));
     s.visible = true;
   }
@@ -2020,6 +2027,7 @@ export class Game {
       const follow = THREE.MathUtils.clamp(0.72 + (view - 1) * 0.6, 0.6, 0.95);
       tp.set(p.x * follow, lerp(1.3 + 3.0 * near + p.y * 0.55, p.y + 3.4, fly) + ride, 7.4 * near + fly * 0.4);
       tl.set(p.x * 0.85, lerp(1.25 + p.y * 0.6, p.y - 1.2, fly), -9);
+      if (this.state === 'running' || this.state === 'paused') frameRun(tp, tl, p, this.runTime, LANES[p.lane], this.motionPreference.matches);
       if (this.state === 'running' && this.packShot && !this.rush) {
         // Widen the chase without swinging the controls around.
         tp.z += 0.65;
@@ -2045,7 +2053,7 @@ export class Game {
     cam.position.copy(this.camPos);
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt * 1.8);
-      const s = this.shake * this.shake * 0.4;
+      const s = this.motionPreference.matches ? 0 : this.shake * this.shake * 0.4;
       cam.position.x += rand(-s, s);
       cam.position.y += rand(-s, s);
     }

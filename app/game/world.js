@@ -1,3 +1,4 @@
+import { atmosphere, skyLight } from './atmosphere.js';
 import * as THREE from 'three';
 import { cutGround } from './river.js';
 import { bend, mat, G, mesh, bakeRigid, finishProp, pathTexture, grassTexture, waterMaterial, waterLight, SWAY_EXT, GROUND_LIGHT, setBlobStrength } from './materials.js';
@@ -158,6 +159,22 @@ function weighted(list) {
   return list[0];
 }
 
+// One soft sprite for stars, snow and floating pollen. Scale the halo with
+// the particle instead of leaving square edges near the camera.
+function glowSprite() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  const glow = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  glow.addColorStop(0, '#fff');
+  glow.addColorStop(0.28, '#ffffffed');
+  glow.addColorStop(0.55, '#ffffff70');
+  glow.addColorStop(1, '#ffffff00');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(canvas);
+}
+
 /* ---------------------------------------------------------------- sky */
 const skyVert = /* glsl */ `
   varying vec3 vDir;
@@ -167,43 +184,10 @@ const skyVert = /* glsl */ `
     gl_Position = p.xyww;
   }`;
 const skyFrag = /* glsl */ `
-  uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uFog; uniform vec3 uSun; uniform vec3 uSunDir; uniform float uNight;
-  uniform float uCloudTime;
-  uniform float uStorm;
-  uniform float uGlow;
-  uniform bool uDetail;
-  float skyHash(vec2 p) {
-    vec3 v = fract(p.xyx * vec3(0.1031,0.1030,0.0973));
-    v += dot(v, v.yzx + 33.33);
-    return fract((v.x + v.y) * v.z);
-  }
-  float cloudLayer(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f*f*(3.0-2.0*f);
-    return mix(mix(skyHash(i), skyHash(i+vec2(1,0)), f.x),
-               mix(skyHash(i+vec2(0,1)), skyHash(i+vec2(1,1)), f.x), f.y);
-  }
+  ${atmosphere}
   varying vec3 vDir;
   void main() {
-    vec3 d = normalize(vDir);
-    float h = d.y;
-    vec3 col = mix(uHor, uTop, pow(smoothstep(-0.02, 0.55, h), 0.75));
-    col = mix(col, uFog, 1.0 - smoothstep(-0.06, 0.03, h));
-    float sd = max(dot(d, normalize(uSunDir)), 0.0);
-    float disc = smoothstep(0.9985 - uNight * 0.0004, 0.9993, sd);
-    col += uSun * (disc * 1.6 + pow(sd, 18.0) * 0.32 * (1.0 - uNight * 0.6) + pow(sd, 4.0) * 0.12);
-    // Project drifting banks onto a plane above the horizon. Low uses a single octave.
-    if (h > 0.01) {
-      vec2 uv = d.xz * vec2(5.8, 3.9) / (h + 0.16) + vec2(uCloudTime * 0.035, 0.0);
-      float field = cloudLayer(uv);
-      if (uDetail) field = field*0.64 + cloudLayer(uv*2.6)*0.25 + cloudLayer(uv*6.8)*0.11;
-      float edge = 0.60 - 0.26*uStorm;
-      float cover = smoothstep(edge-0.09,edge+0.10,field)*smoothstep(0.01,0.15,h);
-      vec3 bank = mix(uHor*0.44+uSun*0.50, uTop*0.60, uStorm+uNight*(1.0-uStorm));
-      vec3 rim = uSun * 0.48 * pow(sd,8.0) * (1.0-smoothstep(edge,edge+0.13,field));
-      col = mix(col, bank + rim*0.8 + vec3(0.34,0.44,0.55)*uGlow, cover*(0.44 + 0.42*uStorm));
-    }
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(skyRadiance(normalize(vDir), false), 1.0);
     #include <colorspace_fragment>
   }`;
 
@@ -268,11 +252,7 @@ export class World {
 
   /* ------------------------------------------------------------------ sky */
   buildSky() {
-    this.skyUniforms = {
-      uCloudTime: { value: 0 }, uStorm: { value: 0 }, uGlow: { value: 0 }, uDetail: { value: false },
-      uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uFog: { value: new THREE.Color() },
-      uSun: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(-0.3, 0.4, -1) }, uNight: { value: 0 },
-    };
+    this.skyUniforms = skyLight;
     const sky = new THREE.Mesh(
       new THREE.SphereGeometry(900, 32, 16),
       new THREE.ShaderMaterial({ uniforms: this.skyUniforms, vertexShader: skyVert, fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false, fog: false }),
@@ -291,26 +271,11 @@ export class World {
     }
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
+    this.glowSprite = glowSprite();
+    this.starMat = new THREE.PointsMaterial({ map: this.glowSprite, color: 0xffffff, size: 3.1, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
     this.stars = new THREE.Points(sg, this.starMat);
     this.stars.renderOrder = -9;
     this.scene.add(this.stars);
-
-    this.cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, fog: false, flatShading: true, emissive: 0x444444 });
-    this.clouds = [];
-    for (let i = 0; i < 9; i++) {
-      const c = new THREE.Group();
-      const parts = 4 + ((Math.random() * 3) | 0);
-      for (let j = 0; j < parts; j++) {
-        const s = rand(9, 16);
-        c.add(mesh(G.ico1, this.cloudMat, s * 1.4, s * 0.7, s, j * 13 - parts * 6, rand(-2, 4), rand(-5, 5)));
-      }
-      c.position.set(rand(-500, 500), rand(90, 160), rand(-650, -350));
-      c.userData.v = rand(1.5, 4);
-      bakeRigid(c);
-      this.clouds.push(c);
-      this.scene.add(c);
-    }
   }
 
   /* ------------------------------------------------------------- backdrop */
@@ -398,7 +363,7 @@ export class World {
 
     const trailGeo = new THREE.PlaneGeometry(LANE_W * 3 + 0.9, SEG_LEN, 1, 12);
     trailGeo.rotateX(-Math.PI / 2);
-    pathTexture().repeat.set(1, SEG_LEN / (LANE_W * 3 + 0.9));
+    pathTexture().repeat.set(1, Math.round(SEG_LEN / (LANE_W * 3 + 0.9)));
     // reaches a few metres up the beach so the swash and the wet sand can show
     const waterGeo = new THREE.PlaneGeometry(116, SEG_LEN, 4, 12);
     waterGeo.rotateX(-Math.PI / 2);
@@ -415,13 +380,21 @@ export class World {
       // the trail surface itself: a textured strip with worn lanes, tyre tracks and footprints
       const trailMat = cutGround(bend(new THREE.MeshLambertMaterial({ map: pathTexture() }), {
         key: 'trail', ...GROUND_LIGHT,
-        uniforms: { ...GROUND_LIGHT.uniforms, uWet: this.wet },
-        fragmentHead: GROUND_LIGHT.fragmentHead + 'uniform float uWet;\n',
+        uniforms: { ...GROUND_LIGHT.uniforms, uWet: this.wet, uNight: skyLight.uNight },
+        fragmentHead: GROUND_LIGHT.fragmentHead + 'uniform float uWet, uNight;\n',
+        fragmentColor: `
+          // A second, differently scaled sample breaks up regular tyre marks.
+          float grit = texture2D(map, vMapUv * vec2(2.0, 3.0) + vec2(0.14,0.37)).r;
+          diffuseColor.rgb *= 0.90 + grit*0.16;`,
         fragmentLight: GROUND_LIGHT.fragmentLight + `
+          outgoingLight *= mix(vec3(1.0), vec3(0.55,0.69,1.07), uNight);
           if (uWet > 0.01) {
             float sheen = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
             float ripple = sin(vMapUv.y*116.0 + sin(vMapUv.x*38.0) + uTime*2.0);
-            outgoingLight = outgoingLight*(1.0-uWet*0.18) + uWet*sheen*(0.23+0.07*ripple)*vec3(0.68,0.84,1.0);
+            float pool = smoothstep(0.27,0.72,0.8-grit*0.55
+              + 0.18*sin(vMapUv.y*12.566+sin(vMapUv.x*29.0)));
+            outgoingLight *= 1.0-uWet*(0.13+0.12*pool);
+            outgoingLight += uWet*sheen*(0.08+pool*(0.26+0.09*ripple))*vec3(0.68,0.84,1.0);
           }`,
       }));
       const trail = new THREE.Mesh(trailGeo, trailMat);
@@ -531,7 +504,7 @@ export class World {
     for (let i = 0; i < n; i++) pos.set([rand(-25, 25), rand(0.3, 4), rand(-80, 10)], i * 3);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.fireflyMat = bend(new THREE.PointsMaterial({ color: 0xd8ff6a, size: 0.22, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.fireflyMat = bend(new THREE.PointsMaterial({ map: this.glowSprite, color: 0xd8ff6a, size: 0.22, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.glowColor = new THREE.Color(0xd8ff6a);
     this.fireflies = new THREE.Points(g, this.fireflyMat);
     this.fireflies.frustumCulled = false;
@@ -542,7 +515,7 @@ export class World {
     for (let i = 0; i < sn; i++) sp.set([rand(-30, 30), rand(0, 22), rand(-70, 12)], i * 3);
     const sgeo = new THREE.BufferGeometry();
     sgeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-    this.snowFallMat = bend(new THREE.PointsMaterial({ color: 0xffffff, size: 0.16, transparent: true, opacity: 0, depthWrite: false }));
+    this.snowFallMat = bend(new THREE.PointsMaterial({ map: this.glowSprite, color: 0xffffff, size: 0.16, transparent: true, opacity: 0, depthWrite: false }));
     this.snow = new THREE.Points(sgeo, this.snowFallMat);
     this.snow.frustumCulled = false;
     this.scene.add(this.snow);
@@ -756,7 +729,7 @@ export class World {
     this.starMat.opacity = P.night * (1 - fogAmt) * (1 - rain);
     // Sunlit motes give way to fireflies in the same particle buffer.
     this.fireflyMat.color.setHex(0xffdc84).lerp(this.glowColor, P.night);
-    this.fireflyMat.size = 0.075 + P.night * 0.145;
+    this.fireflyMat.size = 0.095 + P.night * 0.19;
     this.fireflyMat.opacity = P.night * 0.9 + (1 - P.night) * (1 - fogAmt) * 0.24;
 
     const hill = this.mixColor(this.tmp2, 'hill', m);
@@ -776,12 +749,10 @@ export class World {
       this.snowMat.color.lerp(this.mtnMat.color.clone().lerp(C('#3f6a3a'), 0.6), green);
     }
     this.snowMat.emissive.setHex(0x333344).lerp(C('#ff4a14'), lava * 0.85);
-    this.cloudMat.color.copy(P.cloud);
-    this.cloudMat.emissive.copy(P.cloud).multiplyScalar(0.35);
+    this.skyUniforms.uCloud.value.copy(P.cloud);
     this.oceanMat.color.set(rb.ocean && m.t > 0.5 ? rb.ground.water : ra.ground.water ?? '#3fc1c9').lerp(P.fog, 0.25);
     // what the water reflects: the sky near the horizon, and the sun (fading at night)
     waterLight.uSkyCol.value.copy(P.hor).lerp(P.top, 0.6);
-    waterLight.uSunDir.value.copy(sd);
     waterLight.uSunCol.value.copy(P.sun).multiplyScalar(Math.min(1.2, P.sunI * 0.6));
 
     // backdrop pieces glide in and out between regions
@@ -893,11 +864,6 @@ export class World {
         if (a.position.z > -55) anim.update(dt, u.walkV, u.mode);
         else if ((this.frame + i) % 2 === 0) anim.update(dt * 2, u.walkV, u.mode);
       }
-    }
-
-    for (const c of this.clouds) {
-      c.position.x += c.userData.v * dt;
-      if (c.position.x > 600) c.position.x = -600;
     }
 
     if (this.fireflyMat.opacity > 0.01) {

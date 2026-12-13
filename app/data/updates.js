@@ -5,6 +5,15 @@
  */
 export const UPDATES = [
   {
+    id: '2026-12-skies',
+    emoji: '🌅',
+    title: 'Under changing skies',
+    items: [
+      'Watch the clouds drift across the water on High graphics.',
+      'Look for swishing tails, flicking ears and shimmering trails in the rain.',
+    ],
+  },
+  {
     id: '2026-12-mastery',
     emoji: '✨',
     title: 'Dress for the journey',

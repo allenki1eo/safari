@@ -1,3 +1,4 @@
+import { atmosphere, skyLight } from './atmosphere.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -200,7 +201,20 @@ export function pathTexture() {
       g.fillStyle = 'rgba(255,255,255,0.55)';
       g.fillRect(x - 5, 0, 10, s);
     }
-    speckle(g, s, 140, 2, 6, 120, 90);
+    // Pebbles sit mostly at the margins. A tiny lit lip gives each a bevel
+    // without adding any meshes, and the mip chain filters them at speed.
+    for (let i = 0; i < 580; i++) {
+      const x = (i % 2 ? 1 : -1) * (0.5 - Math.random() ** 3) * s + s / 2;
+      const y = Math.random() * s;
+      const r = 0.6 + Math.random() ** 2 * (Math.abs(x - s/2) > 0.4*s ? 5 : 2);
+      const angle = Math.random() * Math.PI;
+      for (const lip of [false, true]) {
+        g.fillStyle = lip ? 'rgba(255,255,255,0.42)' : 'rgba(36,36,36,0.32)';
+        g.beginPath();
+        g.ellipse(x, y - (lip ? r*0.38 : 0), r, r*0.62, angle, 0, Math.PI*2);
+        g.fill();
+      }
+    }
   }));
 }
 
@@ -233,7 +247,7 @@ export const waterLight = {
   uJourney: { value: 0 },
   uSkyCol: { value: new THREE.Color(0xbfd8e0) },
   uSunCol: { value: new THREE.Color(0xffffff) },
-  uSunDir: { value: new THREE.Vector3(-0.45, 0.4, -1).normalize() },
+  ...skyLight,
 };
 
 // Shared wave field, in world space so neighbouring tiles and lane pieces join seamlessly.
@@ -242,7 +256,7 @@ const WATER_HEAD = /* glsl */ `
   uniform float uRain, uJourney;
   uniform vec3 uSkyCol;
   uniform vec3 uSunCol;
-  uniform vec3 uSunDir;
+  ${atmosphere}
   varying vec3 vWaterW;
   float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float wNoise(vec2 p) {
@@ -263,8 +277,15 @@ const WATER_HEAD = /* glsl */ `
   // Sky reflection (Schlick fresnel) and a hard sun glitter; strength fades as the sun sets.
   vec3 waterSurface(vec3 lit, vec3 N, out float fres) {
     vec3 V = normalize(cameraPosition - vWaterW);
-    fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
-    vec3 col = mix(lit, uSkyCol, clamp(fres, 0.0, 0.45));
+    // Suppress subpixel chop before sampling the sky near the horizon.
+    float farWater = smoothstep(22.0, 96.0, length(cameraPosition - vWaterW));
+    N = normalize(mix(N, vec3(0.0,1.0,0.0), farWater*0.98));
+    fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
+    vec3 ray = reflect(-V, N);
+    vec3 sky = mix(uHor, uTop, smoothstep(0.0, 0.5, ray.y));
+    if (uDetail && ray.y > 0.0 && farWater < 1.0) sky = mix(skyRadiance(ray, true), sky, farWater);
+    float mirror = min(0.68, 0.09 + fres*0.76) * (1.0 - 0.26*uRain);
+    vec3 col = mix(lit, sky, mirror);
     // Anchor impacts in journey coordinates so rings stay in place as
     // adjacent water tiles pass the camera. Fade distant subpixel rings.
     if (uRain > 0.02 && abs(vWaterW.z) < 42.0) {
@@ -274,7 +295,7 @@ const WATER_HEAD = /* glsl */ `
       float ripple = (1.0 - smoothstep(0.01,0.065,ring)) * (1.0-age);
       col += (uSkyCol + vec3(0.12)) * ripple * uRain * (1.0 - smoothstep(15.0,42.0,abs(vWaterW.z)));
     }
-    float day = smoothstep(-0.05, 0.25, uSunDir.y);
+    float day = smoothstep(-0.05, 0.25, uSunDir.y) * (1.0-uNight*0.85) * (1.0-uRain*0.8);
     vec3 R = reflect(-uSunDir, N);
     float rv = max(dot(R, V), 0.0);
     col += uSunCol * (pow(rv, 220.0) * 2.4 + pow(rv, 28.0) * 0.18) * day;
