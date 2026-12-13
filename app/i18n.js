@@ -713,6 +713,9 @@ const SW = {
   'Start runs here': 'Anzia hapa',
   'The Journey': 'Safari',
   // runners
+  'Under changing skies': 'Anga linalobadilika',
+  'Watch the clouds drift across the water on High graphics.': 'Chagua ubora wa juu wa picha uone mawingu yakijitokeza kwenye maji.',
+  'Look for swishing tails, flicking ears and shimmering trails in the rain.': 'Tazama wanyama wakitikisa mikia na masikio, na njia ziking’aa wakati wa mvua.',
   'Dress for the journey': 'Vaa kwa ajili ya safari',
   'Preview every outfit in Runners. Earn Bahari at level 4 and Kupatwa at level 8.': 'Jaribu kila vazi kwenye menyu ya Wakimbiaji. Pata Bahari katika ngazi ya 4 na Kupatwa katika ngazi ya 8.',
   'Track your progress through each park beside your skill button.': 'Fuatilia safari yako katika kila hifadhi kando ya kitufe cha uwezo wako.',

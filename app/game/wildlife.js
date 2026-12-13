@@ -1,3 +1,4 @@
+import { wildlifeMotion } from './cinematic.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -283,7 +284,7 @@ export function makeWildAnimal(kind, makeFallback, { saddle = false, boss = fals
     const mixer = new THREE.AnimationMixer(model);
     const actions = {};
     for (const c of file.gltf.animations) actions[c.name] = mixer.clipAction(c);
-    rig = { mixer, actions, current: null, reshape };
+    rig = { mixer, actions, current: null, reshape, motion: wildlifeMotion(model, Math.random() * 6) };
     mixer.setTime(Math.random() * 3);
     if (fallback) fallback.root.visible = false;
   };
@@ -321,8 +322,10 @@ export function makeWildAnimal(kind, makeFallback, { saddle = false, boss = fals
         rig.current = a;
       }
       if (a) a.timeScale = next === 'idle' ? 1 : Math.max(0.4, rate) * (next === 'walk' ? 1 : 0.85);
+      rig.motion.restore();
       rig.mixer.update(dt);
       rig.reshape?.();
+      rig.motion.update(dt, next);
     },
   };
 }

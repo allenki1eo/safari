@@ -485,14 +485,17 @@ export function makeBush(scale = 1) {
 export function makeKilimanjaro(baseMat, snowMat) {
   const g = new Group();
   const geo = new THREE.CylinderGeometry(70, 300, 160, 18, 4);
+  // CylinderGeometry duplicates the UV seam and cap rims. Sample by angle
+  // so coincident vertices receive the same displacement on both sides.
+  const phase = rand(0, Math.PI * 2);
+  const ridge = (a) => 0.6 * Math.sin(5*a + phase) + 0.4 * Math.cos(7*a - phase);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    if (y > -79 && y < 79) {
-      pos.setX(i, pos.getX(i) * rand(0.92, 1.08));
-      pos.setZ(i, pos.getZ(i) * rand(0.92, 1.08));
-      pos.setY(i, y + rand(-6, 6));
-    }
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (Math.abs(y) >= 79) continue;
+    const a = Math.atan2(x, z);
+    const scale = 1 + 0.085 * ridge(a + y * 0.001);
+    pos.setXYZ(i, x * scale, y + 6 * ridge(a + y * 0.012), z * scale);
   }
   geo.computeVertexNormals();
   const mtn = new THREE.Mesh(geo, baseMat);
@@ -500,7 +503,11 @@ export function makeKilimanjaro(baseMat, snowMat) {
   g.add(mtn);
   const capGeo = new THREE.CylinderGeometry(74, 134, 48, 18, 2);
   const cp = capGeo.attributes.position;
-  for (let i = 0; i < cp.count; i++) if (cp.getY(i) < 0) cp.setY(i, cp.getY(i) - rand(0, 16));
+  for (let i = 0; i < cp.count; i++) {
+    if (cp.getY(i) >= 0) continue;
+    const angle = Math.atan2(cp.getX(i), cp.getZ(i));
+    cp.setY(i, cp.getY(i) - 8 * (1 + ridge(angle)));
+  }
   capGeo.computeVertexNormals();
   const cap = new THREE.Mesh(capGeo, snowMat);
   cap.position.y = 140;

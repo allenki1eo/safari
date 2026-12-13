@@ -565,7 +565,7 @@ function buildKid(def, look, gltf, clipsGltf) {
   const actions = {};
   for (const c of clipsGltf.animations) actions[c.name] = mixer.clipAction(c);
   const motion = motionLayer(signatures[def.id], bones.spine_03, bones.Head, bones.thigh_l, bones.thigh_r);
-  return { space, mixer, actions, expression, motion, root: bones.root, pelvis: bones.pelvis, head: bones.Head };
+  return { space, mixer, actions, expression, motion, feet: [bones.foot_l, bones.foot_r].filter(Boolean), root: bones.root, pelvis: bones.pelvis, head: bones.Head };
 }
 
 /**
@@ -688,6 +688,7 @@ export function makeKidRunner(def, fallback, outfit = 'kit') {
     kid.pelvisRest = kid.pelvis.position.clone();
     holder.add(kid.space);
     for (const ch of [...root.children]) if (ch !== holder && ch !== fallback.shadow) ch.visible = false;
+    api.feet = kid.feet;
     api.ready = true;
     state = '';
     // Start on a posed frame rather than blending from the asset T-pose.
