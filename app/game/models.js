@@ -759,6 +759,32 @@ export function makePrizeBox() {
   return g;
 }
 
+// One reusable, brass-bound treasure chest. The jewel stays visible at dusk.
+export function makeTreasure() {
+  const root = new Group(), chest = new Group();
+  const brass = mat(0xffbd31, { emissive: 0x824100 });
+  const wood = mat(0x953d1e, { emissive: 0x321006 });
+  const jade = basic(0x49ffe1);
+  chest.add(mesh(G.box, wood, 1.36, 0.72, 0.85));
+  chest.add(mesh(G.box, brass, 1.42, 0.1, 0.91, 0, 0.26));
+  chest.add(mesh(G.box, brass, 1.42, 0.1, 0.91, 0, -0.34));
+  for (const x of [-0.48, 0.48]) chest.add(mesh(G.box, brass, 0.12, 0.82, 0.92, x, 0.02));
+  const lid = mesh(G.box, wood, 1.37, 0.22, 0.85, 0, 0.62, -0.14);
+  lid.rotation.x = -0.6;
+  chest.add(lid, mesh(G.ico, jade, 0.18, 0.22, 0.12, 0, 0.06, 0.47));
+  const gem = mesh(G.ico, jade, 0.3, 0.43, 0.3, 0, 1.28);
+  const beam = mesh(G.cyl, basic(0xffcc43, { transparent: true, additive: true, opacity: 0.22 }), 0.74, 3.5, 0.74, 0, 1.75);
+  root.add(chest, gem, beam, blobShadow(1.5, 1));
+  root.userData.spin = t => {
+    chest.position.y = 0.73 + 0.08 * Math.sin(t * 4);
+    chest.rotation.y = 0.33 * Math.sin(t * 2);
+    gem.position.y = chest.position.y + 1.35;
+    gem.rotation.y = t * 3;
+    beam.material.opacity = 0.2 + 0.08 * Math.sin(t * 6);
+  };
+  return root;
+}
+
 /** A golden letter token for the daily word hunt. */
 export function makeLetterToken(char) {
   const c = document.createElement('canvas');

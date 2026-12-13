@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { curve, bend, bakeRigid, finishProp, time as timeU, runnerShadowTexture } from './materials.js';
 import { makeChannel, makeRiverSpan } from './river.js';
 import { Look, detectQuality } from './look.js';
-import { makeAcacia, makeKopje, Animals, makeEagle, makeHornbill, makeTruck, makeRamp, makeTotem, makePrizeBox, makeLetterToken, makeBoostGem } from './models.js';
+import { makeAcacia, makeKopje, Animals, makeEagle, makeHornbill, makeTruck, makeRamp, makeTotem, makeTreasure, makePrizeBox, makeLetterToken, makeBoostGem } from './models.js';
 import { makeRunner } from './people.js';
 import { makeKidRunner, preloadKids } from './kids.js';
 import { preloadWildlife } from './wildlife.js';
@@ -294,6 +294,7 @@ export class Game {
     this.skillExtra = 0;
     this.rush = 0;
     this.trail = null;
+    this.pendingTrails = [];
     this.eventIndex = 0;
     this.trailCue = '';
     this.packShot = false;
@@ -1283,7 +1284,9 @@ export class Game {
       const plan = chunkPlan(this.day, this.nextChunk);
       if (hasTrailEvents(this.day) && plan.z >= eventAt(this.eventIndex)) {
         const special = trailEvent(this.day, this.eventIndex++, plan, regionAt(this.startJ + plan.z));
-        this.trail = special.event;
+        // Long, high-speed events can overlap the next chunk's lookahead.
+        if (!this.trail || this.D > this.trail.end) this.trail = special.event;
+        else this.pendingTrails.push(special.event);
         this.applyChunk(special.ops);
         this.nextChunk += special.len + plan.gap;
         continue;
@@ -1304,6 +1307,7 @@ export class Game {
   }
 
   updateTrail(prevD) {
+    while (this.pendingTrails.length && this.D > this.trail.end) this.trail = this.pendingTrails.shift();
     const e = this.trail;
     this.trailCue = '';
     this.packShot = false;
@@ -1328,6 +1332,7 @@ export class Game {
           audio.whoosh();
         }
       }
+      if (e.turn && this.D >= e.second + 2 && this.D < e.turn) this.trailCue = e.exit ? 'right' : 'left';
       if (this.D < e.second + 2) this.trailCue = afterFirst ? 'centre' : e.river ? (e.side ? 'bossRight' : 'bossLeft') : e.side ? 'right' : 'left';
       return;
     }
@@ -1339,12 +1344,22 @@ export class Game {
     if (checkShortcut(e, prevD, this.D, lane, p)) {
       this.rush = 2.5;
       p.invuln = Math.max(p.invuln, 3.2);
-      this.emit('shout', { text: t('Shortcut!'), sub: t('Fisi lost your trail') });
+      if (e.cache) {
+        const chest = this.treasure ??= makeTreasure();
+        chest.position.set(0, 0, this.D - e.cache);
+        this.scene.add(chest);
+        this.boxes.push({ lane: 1, wz: e.cache, y: 0, mesh: chest, treasure: e.reward });
+        this.coinLine(1, e.second + 6, e.cache - 3, 2.5);
+      } else this.emit('shout', { text: t('Shortcut!'), sub: t('Fisi lost your trail') });
       audio.whoosh();
       this.haptic(25);
     }
-    if (!afterFirst) this.trailCue = e.side ? 'forkRight' : 'forkLeft';
-    else if (e.jumped && this.D < e.second) this.trailCue = 'slide';
+    if (e.unlocked && this.D < e.cache) this.trailCue = Math.abs(p.x) < 1 ? 'holdCentre' : 'treasure';
+    else if (!afterFirst) {
+      if (e.reverse) this.trailCue = e.side ? 'reverseRight' : 'reverseLeft';
+      else if (e.cache) this.trailCue = e.side ? 'goldRight' : 'goldLeft';
+      else this.trailCue = e.side ? 'forkRight' : 'forkLeft';
+    } else if (e.firstMove && this.D < e.second) this.trailCue = e.reverse ? 'jump' : 'slide';
   }
 
   applyChunk(ops) {
@@ -1647,11 +1662,19 @@ export class Game {
         continue;
       }
       // Hondo's magnet pulls boxes in too
-      const reach = magnet ? 2.6 : 1.15;
+      const reach = magnet && !b.treasure ? 2.6 : 1.15;
       if (Math.abs(dz) < 1.3 && Math.abs(LANES[b.lane] - p.x) < reach && Math.abs(p.y + 0.8 - (b.y + 1.05)) < 1.6) {
         this.scene.remove(b.mesh);
         this.boxes.splice(i, 1);
-        if (b.letter) this.collectLetter(b);
+        if (b.treasure) {
+          this.seeds += b.treasure;
+          this.stats.seeds = this.seeds;
+          this.emit('seed', this.seeds);
+          this.emit('prize', { emoji: '💎', title: t('+{n} seeds', { n: b.treasure }),
+            sub: b.treasure > 35 ? t('Rare treasure!') : t('Hidden treasure!'), big: b.treasure > 35 });
+          audio.powerup();
+          this.haptic(30);
+        } else if (b.letter) this.collectLetter(b);
         else if (b.boost) this.collectBoost(b.boost, b);
         else this.openBox(b);
       }

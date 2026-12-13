@@ -118,6 +118,13 @@ function trailHint(cue) {
     case 'bossLeft': return t('Fisi is chasing you! ← Left');
     case 'bossRight': return t('Fisi is chasing you! Right →');
     case 'river': return t('↑ Jump the river');
+    case 'goldLeft': return t('← Treasure ↑ ↓ · Safe →');
+    case 'goldRight': return t('← Safe · Treasure ↑ ↓ →');
+    case 'reverseLeft': return t('← Treasure ↓ ↑ · Safe →');
+    case 'reverseRight': return t('← Safe · Treasure ↓ ↑ →');
+    case 'holdCentre': return t('💎 Stay in the centre');
+    case 'treasure': return t('💎 Move to the centre');
+    case 'jump': return t('↑ Jump the log');
     case 'forkLeft': return t('← Shortcut ↑ ↓ · Safe →');
     case 'forkRight': return t('← Safe · Shortcut ↑ ↓ →');
     case 'slide': return t('↓ Slide under the gate');
