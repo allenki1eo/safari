@@ -1,3 +1,4 @@
+import { motionLayer, signatures } from './signature.js';
 import * as THREE from 'three';
 import { blobShadow } from './materials.js';
 import { dressFor, outfitId } from '../data/content.js';
@@ -568,6 +569,9 @@ export function makeRunner(def, outfit = 'kit') {
   root.add(shadow);
 
   const anim = new Animator(mesh, buildClips(builder));
+  const style = signatures[def.id];
+  const b = builder.bones;
+  const motion = motionLayer(style, b.chest, b.head, b.thighL, b.thighR);
   const api = {
     root,
     shadow,
@@ -585,7 +589,7 @@ export function makeRunner(def, outfit = 'kit') {
           if (api.hitT > 0) {
             if (api.hitT === 0.5) anim.play('stumble', { fade: 0.05, once: true, restart: true });
             api.hitT = Math.max(0, api.hitT - dt);
-          } else anim.play('run', { fade: was === 'slide' || was === 'jump' ? 0.12 : 0.2, speed: 0.75 + speed * 0.022 });
+          } else anim.play('run', { fade: was === 'slide' || was === 'jump' ? 0.12 : 0.2, speed: style.cadence * (0.75 + speed * 0.022) });
           break;
         case 'jump':
           if (was !== 'jump') anim.play('jump', { fade: 0.08, once: true, restart: true, speed: 1 });
@@ -609,7 +613,9 @@ export function makeRunner(def, outfit = 'kit') {
             api.waveT = 1.8;
           } else if ((api.waveT -= dt) <= 0) anim.play('idle', { fade: 0.45 });
       }
+      motion.restore();
       anim.update(dt);
+      motion.pose(dt, state, anim.current ? anim.current.time / anim.current.getClip().duration : 0, api.hitT > 0);
     },
   };
   return api;

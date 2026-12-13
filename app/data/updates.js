@@ -5,6 +5,15 @@
  */
 export const UPDATES = [
   {
+    id: '2026-12-portraits',
+    emoji: '⚡',
+    title: 'Meet the runners',
+    items: [
+      'Tap Close-up in Runners to see the new faces and fabric details.',
+      'Try Demo to preview a jump, slide and signature effect for free.',
+    ],
+  },
+  {
     id: '2026-12-escape',
     emoji: '🌅',
     title: 'Escape Fisi',

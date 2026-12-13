@@ -2235,8 +2235,14 @@ export class UI {
             <div class="chip"><span class="seed"></span><span>${fmt(save.seeds)}</span></div>
           </div>
           <div class="runner-stage">
-            <button data-act="turn" data-click>↻ ${t('Turn')}</button>
+            <div class="stage-tools">
+              <button data-act="portrait" data-click aria-pressed="${this.game.previewClose}">${t(this.game.previewClose ? 'Full view' : 'Close-up')}</button>
+              <button data-act="turn" data-click>↻ ${t('Turn')}</button>
+            </div>
+            <div class="stage-tools">
+            <button data-act="demo" data-click>⚡ ${t('Demo')}</button>
             <button data-act="sprint" data-click aria-pressed="${this.game.previewSprint}">${t(this.game.previewSprint ? 'Stand' : 'Sprint')}</button>
+            </div>
           </div>
           <div class="panel select-card">
             <div class="runner-info">
@@ -2269,12 +2275,27 @@ export class UI {
           return this.title();
         }
         if (act === 'training') return openCareer(this, 'Runner', r.id, ICON.back);
+        if (act === 'portrait' || act === 'demo') {
+          const game = this.game;
+          game.previewClose = act === 'portrait' && !game.previewClose;
+          game.previewTime = act === 'demo' ? 4 : 0;
+          game.skillBurst = 0;
+          game.previewSprint = false;
+          const portrait = el.querySelector('[data-act=portrait]');
+          portrait.textContent = t(game.previewClose ? 'Full view' : 'Close-up');
+          portrait.setAttribute('aria-pressed', String(game.previewClose));
+          const sprint = el.querySelector('[data-act=sprint]');
+          sprint.textContent = t('Sprint');
+          sprint.setAttribute('aria-pressed', 'false');
+          return;
+        }
         if (act === 'turn') {
           this.game.previewAngle += Math.PI / 2;
           return;
         }
         if (act === 'sprint') {
           const button = e.target.closest('button');
+          this.game.previewTime = 0;
           this.game.previewSprint = !this.game.previewSprint;
           button.setAttribute('aria-pressed', String(this.game.previewSprint));
           button.textContent = t(this.game.previewSprint ? 'Stand' : 'Sprint');
