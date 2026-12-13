@@ -561,7 +561,7 @@ export class Game {
     else if (this.state === 'menu') this.updateMenu(dt);
 
     if (this.state !== 'paused') {
-      this.world.update(dt, this.J, this.camera, this.time);
+      this.world.update(dt, this.J, this.camera, this.time, this.state === 'running');
       this.world.setTime(this.J, dt, this.state === 'menu' ? 0 : this.D);
       if (this.world.lastRain < 0.2) this.thunderPlayed = false;
       if (this.state === 'running' && this.world.lastRain >= 0.99 && !this.thunderPlayed) {

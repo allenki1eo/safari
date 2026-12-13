@@ -46,7 +46,7 @@ export const MODE_SPEED = { idle: 0, walk: 1, run: 4.5 };
 
 /**
  * One herd animal at journey distance `wz`. Returns null where the region has
- * no herd (Zanzibar) — callers skip it rather than inventing an animal.
+ * no herd — callers skip it rather than inventing an animal.
  */
 export function planHerd(region, day, wz) {
   if (!region.herd?.length) return null;
@@ -56,15 +56,16 @@ export function planHerd(region, day, wz) {
   const wet = kind === 'hippo' || kind === 'flamingo' || kind === 'dolphin';
   let side = rng() < 0.5 ? -1 : 1;
   if (wet && water) side = water;
+  else if (water && !wet && kind !== 'crab') side = -water;
   const big = kind === 'elephant' || kind === 'giraffe';
   const monkey = kind === 'goldenMonkey' || kind === 'colobus';
   // small animals sit close to the trail so they read; the big ones stand well back
-  const xr = kind === 'dolphin' ? [22, 60] : wet && water ? [17, 40] : kind === 'crab' || monkey ? [4.5, 10] : kind === 'gorilla' ? [6, 16] : big ? [16, 40] : [11, 32];
+  const xr = kind === 'dolphin' ? [22, 60] : wet && water ? [17, 40] : kind === 'crab' || monkey ? [4.5, 10] : kind === 'gorilla' ? [6, 16] : big ? [10, 26] : [7.5, 23];
   const span = xr[1] - xr[0];
   return {
     kind,
     mode: vary(kind, mode, rng),
-    x: side * (xr[0] + rng() * span),
+    x: side * (xr[0] + rng() ** (ROAMERS.has(kind) ? 2 : 1) * span),
     y: wet && water && kind === 'hippo' ? -0.55 : kind === 'dolphin' ? 0.3 : 0,
     walkV: 0.6 + rng() * 0.8,
     dir: side,
@@ -72,4 +73,25 @@ export function planHerd(region, day, wz) {
     xr,
     calf: CALVES[kind] && rng() < 0.4 ? CALVES[kind] : null,
   };
+}
+
+// Scenery animals never enter collision lanes. Grazers bolt obliquely away,
+// larger animals and predators turn toward the trail to watch the runner.
+const FLIGHT = new Set(['zebra', 'gazelle', 'warthog', 'wildebeest', 'okapi']);
+export function respondToRunner(a, u, gap, dt) {
+  if (u.reacted || gap < -4 || gap > 38 || Math.abs(a.position.x) > 27) return false;
+  const flee = FLIGHT.has(u.type);
+  const side = Math.sign(a.position.x);
+  const target = side * (flee ? -0.82 : 1.18);
+  const delta = target - a.rotation.y;
+  a.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 6));
+  u.mode = flee ? 'run' : 'idle';
+  u.modeT = 2;
+  if (flee && Math.abs(a.position.x) < u.xr[1] + 4) {
+    const step = MODE_SPEED.run * u.walkV * dt;
+    a.position.x += side * Math.max(0, -side * Math.sin(a.rotation.y)) * step;
+    u.wz += Math.cos(a.rotation.y) * step;
+  }
+  if (gap <= 0) u.reacted = true;
+  return true;
 }

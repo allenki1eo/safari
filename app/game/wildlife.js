@@ -125,6 +125,11 @@ const COATS = {
   okapi: { base: 0x3b1e16, mark: 0xf1eadf, type: PAT.none, scale: 9, blur: 3, lo: 0.55, legs: -0.12 },
 };
 
+// Lift the upper edges of textured coats against distant foliage.
+const coatLight = /* glsl */ `
+  float edge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+  outgoingLight += edge * edge * max(normal.y, 0.0) * (outgoingLight + vec3(0.04)) * 0.65;
+`;
 const materials = new Map();
 function curved(src, kind, unit) {
   const key = `${kind}|${src.uuid}`;
@@ -132,11 +137,12 @@ function curved(src, kind, unit) {
   const m = new THREE.MeshLambertMaterial({ map: src.map, color: src.color });
   const coat = COATS[kind];
   if (!coat) {
-    materials.set(key, bend(m));
+    materials.set(key, bend(m, { key: 'wildlife', fragmentLight: coatLight }));
     return materials.get(key);
   }
   bend(m, {
     key: `coat-${kind}`,
+    fragmentLight: coatLight,
     vertexHead: 'varying vec3 vCoat;\n',
     vertexBegin: 'vCoat = position;\n',
     fragmentHead: 'varying vec3 vCoat;\nuniform vec3 uBase, uMark;\nuniform vec4 uPat;\nuniform vec2 uLegs;\n' + PATTERN_GLSL,

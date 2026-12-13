@@ -5,6 +5,15 @@
  */
 export const UPDATES = [
   {
+    id: '2026-12-habitats',
+    emoji: '🦓',
+    title: 'Life along the trail',
+    items: [
+      'Watch zebras dash away and elephants turn as you approach.',
+      'Look for flocks above the lakes, ripples in the rain and snowy rocks on Kilimanjaro.',
+    ],
+  },
+  {
     id: '2026-12-portraits',
     emoji: '⚡',
     title: 'Meet the runners',
