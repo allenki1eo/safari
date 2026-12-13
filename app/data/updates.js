@@ -5,6 +5,15 @@
  */
 export const UPDATES = [
   {
+    id: '2026-12-treasure',
+    emoji: '💎',
+    title: 'Find the hidden treasure',
+    items: [
+      'Choose the safe lane or follow both arrows in the treasure lane. Then move to the centre for the chest.',
+      'Watch for a third gap in the stampede. It can open on either side.',
+    ],
+  },
+  {
     id: '2026-12-habitats',
     emoji: '🦓',
     title: 'Life along the trail',

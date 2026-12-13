@@ -2,8 +2,8 @@ import { rngAt, seedFromDay } from '../data/daily.js';
 
 // Legacy random keys had at most seven digits after r. The eighth
 // identifies the new layout without invalidating existing challenge links.
-export const hasTrailEvents = (route) => /^r[34][0-9a-z]{7}$/.test(route);
-export const dailyTrailKey = (day) => 'r4' + seedFromDay(day).toString(36).padStart(7, '0');
+export const hasTrailEvents = (route) => /^r[345][0-9a-z]{7}$/.test(route);
+export const dailyTrailKey = (day) => 'r5' + seedFromDay(day).toString(36).padStart(7, '0');
 
 export const CHARGE = 60;
 export const SECOND_SKILL_M = 1000;
@@ -77,6 +77,7 @@ export const eventAt = (i) => 300 + i * 400;
 export function trailEvent(route, i, plan, region) {
   const { z: start, speed } = plan;
   const side = rngAt(route, 32, i)() < 0.5 ? 0 : 2;
+  const adventure = route.startsWith('r5');
   const ops = [];
   // Leave an approach and an exit. The next normal chunk still gets its gap.
   const z = start + speed * 2.25;
@@ -87,20 +88,38 @@ export function trailEvent(route, i, plan, region) {
   if (herd) {
     // The second opening is always one swipe from the first. Distance-locked
     // motion prevents the herds converging when the player slows down.
-    for (const [at, open] of [[z, side], [event.second, 1]]) {
+    const openings = [[z, side], [event.second, 1]];
+    if (adventure && i % 4 === 1) {
+      event.turn = event.second + speed * 1.3;
+      event.exit = rngAt(route, 33, i)() < 0.5 ? 0 : 2;
+      openings.push([event.turn, event.exit]);
+      event.end = event.turn + speed * 0.7;
+    }
+    for (const [at, open] of openings) {
       for (const lane of [0, 1, 2]) {
         if (lane === open) ops.push(['line', lane, at - 9, at + 4, 1.7]);
         else ops.push(['obs', 'wildebeest', lane, at, { herdAt: at, moving: 6 }]);
       }
     }
   } else {
-    ops.push(['obs', region.blocks[0], 1, z, {}], ['obs', region.blocks[0], 1, event.second, {}],
-      ['obs', 'log', side, z, {}], ['obs', 'gate', side, event.second, {}],
+    if (adventure) {
+      event.reverse = i % 4 === 2;
+      event.cache = event.second + speed * 1.7;
+      event.reward = rngAt(route, 34, i)() < 0.2 ? 120 : 35;
+      event.end = event.cache + speed * 0.35;
+    }
+    const jump = event.reverse ? event.second : z;
+    const slide = event.reverse ? z : event.second;
+    // Keep the safe lane open even when the centre is hit by falling debris.
+    const falling = region.style?.fall === 'coconut' ? 'coconut' : region.specials?.rockfall ? 'rockfall' : null;
+    const divider = adventure && falling ? falling : region.blocks[0];
+    ops.push(['obs', divider, 1, z, {}], ['obs', region.blocks[0], 1, event.second, {}],
+      ['obs', 'log', side, jump, {}], ['obs', 'gate', side, slide, {}],
       ['line', 2 - side, z - 8, event.second + 5, 3],
-      ['arc', side, z], ['line', side, event.second - 5, event.second + 4, 1.5]);
+      ['arc', side, jump], ['line', side, slide - 5, slide + 4, 1.5]);
   }
   // Version 3 replays keep their original gap after the herd.
-  if (herd && route.startsWith('r4') && i % 4 === 3) {
+  if (herd && (route.startsWith('r4') || adventure) && i % 4 === 3) {
     event.river = event.second + speed * 1.65;
     event.end = event.river + speed * 0.9;
     for (const lane of [0, 1, 2]) ops.push(['obs', 'water', lane, event.river, {}]);
@@ -109,10 +128,16 @@ export function trailEvent(route, i, plan, region) {
   return { ops, event, len: event.end - start };
 }
 
-// True means a clean jump and slide on the marked outside lane.
+// Commit to one outside lane through both obstacles. Check crossings so a
+// long frame cannot skip a move or unlock a second chest.
 export function checkShortcut(event, prev, distance, lane, player) {
-  if (event.herd || event.cancelled) return false;
-  if (prev < event.z && distance >= event.z) event.jumped = lane === event.side && player.y >= 0.85;
-  if (event.jumped && lane !== event.side) event.jumped = false;
-  return !!event.jumped && prev < event.second && distance >= event.second && player.grounded && player.slide > 0;
+  if (event.herd || event.cancelled || event.unlocked) return false;
+  const jump = player.y >= 0.85;
+  const slide = player.grounded && player.slide > 0;
+  if (prev < event.z && distance >= event.z) event.firstMove = event.reverse ? slide : jump;
+  if (lane !== event.side) event.firstMove = false;
+  if (!event.firstMove || prev >= event.second || distance < event.second) return false;
+  if (!(event.reverse ? jump : slide)) return false;
+  event.unlocked = true;
+  return true;
 }

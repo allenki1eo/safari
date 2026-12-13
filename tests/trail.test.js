@@ -138,3 +138,65 @@ it('gives the chase a river jump after the second opening and preserves old rout
   expect(course(3, { ...REGIONS[0], wild: false }).event.river).toBeUndefined();
   expect(course(3, { ...REGIONS[0], weather: 'snow' }).event.river).toBeUndefined();
 });
+
+it('replays earlier forks and herds without treasure or extra openings', () => {
+  for (const prefix of ['r3', 'r4']) {
+    const old = prefix + key.slice(2);
+    const fork = trailEvent(old, 2, chunkPlan(old, eventAt(2)), REGIONS[0]);
+    expect(fork.event.cache).toBeUndefined();
+    expect(fork.ops).toContainEqual(['obs', 'log', fork.event.side, fork.event.z, {}]);
+    const herd = trailEvent(old, 1, chunkPlan(old, eventAt(1)), REGIONS[0]);
+    expect(herd.event.turn).toBeUndefined();
+    expect(herd.ops.filter(op => op[0] === 'obs')).toHaveLength(4);
+  }
+});
+
+it('matches treasure cues to obstacle order, and only unlocks once', () => {
+  const jump = { y: 1.5, grounded: false };
+  const slide = { y: 0, grounded: true, slide: 0.2 };
+  for (const i of [0, 2]) {
+    const { event: e, ops } = course(i);
+    const moves = i ? [slide, jump] : [jump, slide];
+    const kinds = ops.filter(op => op[0] === 'obs' && op[2] === e.side).sort((a,b) => a[3] - b[3]).map(op => op[1]);
+    expect(kinds).toEqual(i ? ['gate', 'log'] : ['log', 'gate']);
+    expect(e.cache).toBeGreaterThan(e.second);
+    expect(e.cache).toBeLessThan(e.end);
+    const cross = (at, move) => checkShortcut(e, at - 0.5, at + 0.4, e.side, move);
+    cross(e.z, moves[1]);
+    expect(cross(e.second, moves[1])).toBe(false);
+    cross(e.z, moves[0]);
+    expect(cross(e.second, moves[1])).toBe(true);
+    expect(cross(e.second, moves[1])).toBe(false);
+  }
+});
+
+it('keeps the same chest value for a shared route and makes large prizes uncommon', () => {
+  let rare = 0;
+  for (let i = 0; i < 200; i += 2) {
+    const { event } = course(i);
+    expect(course(i).event.reward).toBe(event.reward);
+    expect([35, 120]).toContain(event.reward);
+    if (event.reward === 120) rare++;
+  }
+  expect(rare).toBeGreaterThan(0);
+  expect(rare).toBeLessThan(40);
+});
+
+it('leaves a single reachable third opening after the centre gap', () => {
+  for (const i of [1, 5, 41]) {
+    const { event: e, ops } = course(i);
+    expect(e.turn - e.second).toBeGreaterThan(chunkPlan(key, eventAt(i)).speed);
+    expect(Math.abs(e.exit - 1)).toBe(1);
+    const obstacles = ops.filter(op => op[0] === 'obs' && op[3] === e.turn);
+    expect(obstacles.map(op => op[2])).toEqual([0, 1, 2].filter(l => l !== e.exit));
+    expect(obstacles.every(op => op[4].herdAt === e.turn)).toBe(true);
+  }
+});
+
+it('drops rocks in the mountains and coconuts on the coast away from the safe lane', () => {
+  for (const [id, hazard] of [['kilimanjaro', 'rockfall'], ['zanzibar', 'coconut']]) {
+    const { event, ops } = course(0, REGIONS.find(r => r.id === id));
+    expect(ops).toContainEqual(['obs', hazard, 1, event.z, {}]);
+    expect(ops.some(op => op[0] === 'obs' && op[2] === 2 - event.side)).toBe(false);
+  }
+});
