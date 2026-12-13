@@ -157,7 +157,7 @@ export class Look {
     // The wardrobe camera faces the opposite way. Reuse the fill light to
     // shape the face and lift shadows at night without adding a shader pass.
     this.fill.position.set(4, portrait ? 6 : 10, portrait ? -10 : 20);
-    this.fill.intensity = (portrait ? 0.85 : 0.55) + night * 0.28;
+    this.fill.intensity = (portrait ? 1.35 : 0.55) + night * 0.28;
     this.fill.color.setHex(0xffe2c0).lerp(this.moonFill, night);
     const sun = this.world.sun;
     if (sun.castShadow) {

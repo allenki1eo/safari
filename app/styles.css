@@ -1547,3 +1547,6 @@ input { font: inherit; }
 .skill-btn.refill { background: #153d35; color: #ffe294; border-color: #e8b44b; box-shadow: 0 3px 0 #392605; }
 .refill-box { display: grid; gap: 6px; margin-top: 10px; padding: 10px; background: #113832; border-radius: 12px; color: #ffe69e; }
 .refill-box span { font-size: 13px; color: #e6fff5; }
+.stage-tools { display: grid; gap: 7px; }
+.runner-stage .stage-tools button { padding: 0 9px; font-size: clamp(12px, 3.4vw, 14px); }
+.runner-stage [data-act=demo] { background: #ffdc76; color: #11342f; }

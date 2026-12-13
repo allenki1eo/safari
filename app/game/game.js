@@ -1,3 +1,4 @@
+import { signatures, placeSpark } from './signature.js';
 import { training } from '../data/career.js';
 import { CHARGE, advanceSkill, checkShortcut, dailyTrailKey, hasTrailEvents, eventAt, trailEvent, useSkill } from './trail.js';
 import { portraitFrame } from './showcase.js';
@@ -172,6 +173,9 @@ export class Game {
     castShadows(this.runner.root);
     this.scene.add(this.runner.root);
     this.runnerId = def.id;
+    this.previewTime = 0;
+    this.skillBurst = 0;
+    this.sparks.visible = false;
     this.outfitId = outfit;
   }
 
@@ -413,6 +417,8 @@ export class Game {
     if (mode === 'select' && this.camMode !== 'select') this.camSnap = true;
     this.previewAngle = 0;
     this.previewSprint = false;
+    this.previewClose = false;
+    this.previewTime = 0;
     if (this.camMode === 'select' && mode !== 'select') {
       this.camera.clearViewOffset();
       this.camSnap = true;
@@ -562,7 +568,7 @@ export class Game {
         this.thunderPlayed = true;
         audio.thunder();
       }
-      if (this.state !== 'running') this.sparks.visible = false;
+      if (this.state !== 'running' && this.camMode !== 'select') this.sparks.visible = false;
       this.fx.update(dt, this.state === 'running' ? this.speed * dt : 0);
       this.updateCoinsMesh();
       for (const t of this.totems) t.mesh.userData.spin(this.time);
@@ -608,12 +614,26 @@ export class Game {
     const r = this.runner;
     r.root.position.set(0, 0, 0);
     const preview = this.camMode === 'select';
-    const sprint = preview && this.previewSprint;
+    const demo = preview && this.previewTime > 0;
+    const sprint = preview && (this.previewSprint || demo);
+    let pose = sprint ? 'run' : 'idle';
+    if (demo) {
+      const elapsed = 4 - this.previewTime;
+      this.previewTime = Math.max(0, this.previewTime - dt);
+      if (elapsed >= 0.6 && elapsed < 1.38) {
+        pose = 'jump';
+        const u = (elapsed - 0.6) / 0.78;
+        r.root.position.y = 0.26 * 4 * u * (1 - u);
+      } else if (elapsed >= 1.8 && elapsed < 2.42) pose = 'slide';
+      if (elapsed < 2.7 && 4 - this.previewTime >= 2.7) this.skillBurst = 1.2;
+      this.updateSkillSparks(dt, 0, 0);
+    } else this.sparks.visible = false;
     const angle = preview ? this.previewAngle : 0;
     r.root.rotation.set(0, preview ? damp(r.root.rotation.y, angle, 8, dt) : 0, 0);
     r.root.visible = true;
-    r.update(dt, sprint ? 18 : 0, sprint ? 'run' : 'idle');
-    this.placeRunnerShadow(r, sprint ? 'run' : 'idle', 0);
+    r.update(dt, sprint ? 18 : 0, pose);
+    this.placeRunnerShadow(r, pose, 0);
+    r.shadow.position.y -= r.root.position.y;
     for (const c of this.chasers) c.root.visible = false;
     // drift the world gently so the herds and clouds feel alive
     this.D += dt * 1.2;
@@ -1742,20 +1762,18 @@ export class Game {
   updateSkillSparks(dt, x, y) {
     this.skillBurst = Math.max(0, this.skillBurst - dt);
     const burst = this.skillBurst / 1.2;
+    const style = signatures[this.runnerId];
     const sparks = this.sparks;
     sparks.visible = !this.live && (burst > 0 || this.charge >= this.chargeLimit);
     if (!sparks.visible) return;
     sparks.count = this.look.quality === 'high' ? 16 : 8;
-    sparks.material.color.setHex(burst ? 0x89ffe3 : 0xffdb65);
+    sparks.material.color.setHex(burst ? style.color : 0xffdb65);
     const pose = this.sparkPose;
     for (let i = 0; i < sparks.count; i++) {
       const u = i / sparks.count;
-      const a = this.time * 3.6 + u * Math.PI * 2;
-      const radius = 0.63 + burst * 0.45;
-      pose.position.set(x + Math.cos(a) * radius, y + 0.42 + Math.sin(a * 2) * 0.24 + burst * u,
-        Math.sin(a) * radius + burst * u * 3);
-      pose.scale.setScalar(0.035 + 0.025 * Math.cos(3 * a));
-      pose.scale.z *= 1 + 6 * burst;
+      placeSpark(pose, style.shape, u, this.time, burst);
+      pose.position.x += x;
+      pose.position.y += y;
       pose.updateMatrix();
       sparks.setMatrixAt(i, pose.matrix);
     }
@@ -1952,9 +1970,10 @@ export class Game {
       tl.set(-1.0, cam.aspect < 0.8 ? -1.1 : 1.75, -8);
       k = 2;
     } else if (this.camMode === 'select') {
-      const distance = this.previewDistance ?? 3;
-      tp.set(0, 0.98, -distance);
-      tl.set(0, 0.98, 0);
+      const distance = (this.previewDistance ?? 3) * (this.previewClose ? 0.38 : this.previewTime > 0 ? 1.12 : 1);
+      const target = this.previewClose ? (this.runner.height ?? 1.67) - 0.24 : 0.98;
+      tp.set(0, target, -distance);
+      tl.set(0, target, 0);
       k = 4;
     } else {
       const fly = this.powers.tai ? Math.min(1, p.y / 7.5) : 0;

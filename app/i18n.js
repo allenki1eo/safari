@@ -49,6 +49,12 @@ export function shareMessage(run, english) {
 
 /* ------------------------------------------------------------------ interface */
 const SW = {
+  'Close-up': 'Karibu',
+  'Full view': 'Mwili wote',
+  'Demo': 'Onyesho',
+  'Meet the runners': 'Wafahamu wakimbiaji',
+  'Tap Close-up in Runners to see the new faces and fabric details.': 'Gusa Karibu kwenye Wakimbiaji kuona sura mpya na nakshi za mavazi.',
+  'Try Demo to preview a jump, slide and signature effect for free.': 'Gusa Onyesho uone mkimbiaji akiruka, akiteleza na kuonyesha uwezo wake bila malipo.',
   'Fisi is chasing you! ← Left': 'Fisi anakufukuza! ← Kushoto',
   'Fisi is chasing you! Right →': 'Fisi anakufukuza! Kulia →',
   '↑ Jump the river': '↑ Ruka mto',
