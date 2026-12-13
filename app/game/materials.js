@@ -229,6 +229,8 @@ export function grassTexture() {
 
 /** Sky and sun the water reflects, kept in step with the time of day by world.setTime. */
 export const waterLight = {
+  uRain: { value: 0 },
+  uJourney: { value: 0 },
   uSkyCol: { value: new THREE.Color(0xbfd8e0) },
   uSunCol: { value: new THREE.Color(0xffffff) },
   uSunDir: { value: new THREE.Vector3(-0.45, 0.4, -1).normalize() },
@@ -237,6 +239,7 @@ export const waterLight = {
 // Shared wave field, in world space so neighbouring tiles and lane pieces join seamlessly.
 // waveN returns the surface normal of four travelling swells plus a fine chop.
 const WATER_HEAD = /* glsl */ `
+  uniform float uRain, uJourney;
   uniform vec3 uSkyCol;
   uniform vec3 uSunCol;
   uniform vec3 uSunDir;
@@ -262,6 +265,15 @@ const WATER_HEAD = /* glsl */ `
     vec3 V = normalize(cameraPosition - vWaterW);
     fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
     vec3 col = mix(lit, uSkyCol, clamp(fres, 0.0, 0.45));
+    // Anchor impacts in journey coordinates so rings stay in place as
+    // adjacent water tiles pass the camera. Fade distant subpixel rings.
+    if (uRain > 0.02 && abs(vWaterW.z) < 42.0) {
+      vec2 cell = (vWaterW.xz - vec2(0.0, uJourney)) * 1.55;
+      float age = fract(uTime * 1.7 + wHash(floor(cell)));
+      float ring = abs(length(fract(cell) - 0.5) - 0.46 * age);
+      float ripple = (1.0 - smoothstep(0.01,0.065,ring)) * (1.0-age);
+      col += (uSkyCol + vec3(0.12)) * ripple * uRain * (1.0 - smoothstep(15.0,42.0,abs(vWaterW.z)));
+    }
     float day = smoothstep(-0.05, 0.25, uSunDir.y);
     vec3 R = reflect(-uSunDir, N);
     float rv = max(dot(R, V), 0.0);
@@ -286,7 +298,7 @@ export function waterMaterial(color, { open = false } = {}) {
     vertexBegin: 'vWaterW = (modelMatrix * vec4(transformed, 1.0)).xyz;',
     fragmentHead: 'uniform float uOpen;\n' + WATER_HEAD,
     fragmentColor: /* glsl */ `
-      vec2 wp = vWaterW.xz;
+      vec2 wp = vWaterW.xz - vec2(0.0, uJourney);
       // metres out from the waterline (negative: up the beach)
       float s = mix(abs(vWaterW.x) - 14.0, 60.0, uOpen);
       float deep = smoothstep(0.0, 34.0, s);
@@ -302,7 +314,7 @@ export function waterMaterial(color, { open = false } = {}) {
     fragmentLight: /* glsl */ `
       {
         float s = mix(abs(vWaterW.x) - 14.0, 60.0, uOpen);
-        vec2 wp = vWaterW.xz;
+        vec2 wp = vWaterW.xz - vec2(0.0, uJourney);
         vec3 N = waveN(wp, vec2(0.0, -0.15), mix(0.55, 1.0, smoothstep(0.0, 6.0, s)));
         float fres;
         outgoingLight = waterSurface(outgoingLight, N, fres);
@@ -349,7 +361,7 @@ export function streamMaterial(color, half = 1.6) {
     fragmentHead: 'uniform float uHalf;\nvarying vec3 vStreamL;\n' + WATER_HEAD,
     fragmentLight: /* glsl */ `
       {
-        vec2 wp = vWaterW.xz;
+        vec2 wp = vWaterW.xz - vec2(0.0, uJourney);
         vec3 N = waveN(wp * 1.4, vec2(-2.2, 0.0), 0.8);
         float fres;
         vec3 lit = max(outgoingLight, diffuseColor.rgb * 0.5) * 1.15; // stays readable at dusk, like the trail

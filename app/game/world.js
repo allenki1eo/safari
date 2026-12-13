@@ -9,9 +9,10 @@ import {
   makePapyrus, makeHut, makeStoneHouse, makeBanana, makeJungleTree, makeFern, makeTreeFern, makeFlowers, makeDhow,
   makeNgalawa, makeBanda, makeParasol, makeMangrove, makeCoralRock, makeSeaweedFarm, makeFishRack, makeLighthouse,
 } from './regionModels.js';
+import { Flock, Verges } from './habitat.js';
 import { rainAt } from './trail.js';
 import { darDay } from '../data/daily.js';
-import { HERD_STEP, MODE_SPEED, ROAMERS, herdCursor, nextMode, planHerd } from './layout.js';
+import { HERD_STEP, MODE_SPEED, ROAMERS, herdCursor, nextMode, planHerd, respondToRunner } from './layout.js';
 import { REGIONS, regionIndexAt, PROP_TYPES, JOURNEY_LEN } from '../data/regions.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -231,6 +232,8 @@ export class World {
     this.buildGround();
     this.buildWeather();
     this.buildBlades();
+    this.verges = new Verges(scene);
+    this.flock = new Flock(scene);
     this.pools = new Map();
     this.props = [];
     this.herd = [];
@@ -618,7 +621,7 @@ export class World {
     });
     const anim = a.userData.anim;
     a.position.set(plan.x, plan.y, 0);
-    Object.assign(a.userData, { wz, xr, mode, walkV: plan.walkV, dir: plan.dir, roams: ROAMERS.has(kind), modeT: rand(2, 8) });
+    Object.assign(a.userData, { wz, xr, mode, reacted: false, t: 0, walkV: plan.walkV, dir: plan.dir, roams: ROAMERS.has(kind), modeT: rand(2, 8) });
     a.rotation.y = plan.rot;
     // the region's walkers keep to their sideways stroll; roamers head wherever they face
     if (mode === 'walk' && !ROAMERS.has(kind)) a.rotation.y = plan.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
@@ -718,6 +721,8 @@ export class World {
     const snow = this.mixNum(m, (r) => r.weather === 'snow' ? 1 : 0);
     const rain = rainAt(this.day, distance) * (1 - snow);
     this.wet.value = rain;
+    waterLight.uRain.value = rain;
+    waterLight.uJourney.value = J;
     this.skyUniforms.uStorm.value = rain;
     this.skyUniforms.uDetail.value = !!this.detail;
     this.skyUniforms.uCloudTime.value += dt;
@@ -806,7 +811,7 @@ export class World {
   }
 
   /* -------------------------------------------------------------- update */
-  update(dt, J, camera, time) {
+  update(dt, J, camera, time, running = false) {
     this.frame = (this.frame ?? 0) + 1;
     this.sky.position.copy(camera.position);
     this.stars.position.copy(camera.position);
@@ -823,6 +828,8 @@ export class World {
 
     // grass blades leapfrog along with the runner and take the region's colour
     const pickR = this.blend.t < 0.5 ? REGIONS[this.blend.a] : REGIONS[this.blend.b];
+    this.verges.update(this.day, J, this.detail, this.palette.night ?? 0, this.lastRain ?? 0);
+    this.flock.update(pickR, time, this.detail, this.palette.night ?? 0, this.lastRain ?? 0);
     const blades = this.detail && pickR.blades !== false;
     if (blades) this.mixColor(this.bladeMat.color, 'grass', this.blend).multiplyScalar(1.05);
     for (const t of this.bladeTiles) {
@@ -843,14 +850,18 @@ export class World {
       p.visible = p.position.z > p.userData.cull;
     }
 
+    // Retire families together before the pool can reuse either model.
     for (let i = this.herd.length - 1; i >= 0; i--) {
-      const { root: a, anim } = this.herd[i];
-      const u = a.userData;
-      if (u.wz < J - 25) {
+      const a = this.herd[i].root;
+      if ((a.userData.follow ?? a).userData.wz < J - 25) {
         this.give(a);
         this.herd.splice(i, 1);
-        continue;
       }
+    }
+    // Parents are inserted first. Update their positions before their calves.
+    for (let i = 0; i < this.herd.length; i++) {
+      const { root: a, anim } = this.herd[i];
+      const u = a.userData;
       if (u.follow) {
         // beside the mother, a little behind, facing the way she faces
         const m = u.follow;
@@ -863,8 +874,10 @@ export class World {
         a.position.x = m.position.x - fz * u.side * 1.8 - fx * 0.9;
         u.wz = mu.wz - (fx * u.side * 1.8 - fz * 0.9);
         u.mode = mu.mode;
-      } else if (u.roams) this.roam(a, u, dt);
-      else if (u.mode === 'walk') {
+        u.walkV = mu.walkV * 1.18;
+      } else if (u.roams) {
+        if (!running || !respondToRunner(a, u, u.wz - J, dt)) this.roam(a, u, dt);
+      } else if (u.mode === 'walk') {
         a.position.x += u.dir * u.walkV * dt;
         const ax = Math.abs(a.position.x);
         const outward = Math.sign(a.position.x) === u.dir;
@@ -877,8 +890,8 @@ export class World {
       a.visible = a.position.z > -175 && a.position.z < 12;
       // far animals animate at half rate (a frame each, alternately); near ones every frame
       if (a.visible && a.position.z > -120) {
-        if (a.position.z > -55) anim.update(dt, 1, u.mode);
-        else if ((this.frame + i) % 2 === 0) anim.update(dt * 2, 1, u.mode);
+        if (a.position.z > -55) anim.update(dt, u.walkV, u.mode);
+        else if ((this.frame + i) % 2 === 0) anim.update(dt * 2, u.walkV, u.mode);
       }
     }
 
