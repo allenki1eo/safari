@@ -1,7 +1,7 @@
 import { RUNNERS } from './content.js';
 import { darDay, darWeekStart, seedFromDay } from './daily.js';
 
-export const LEVELS = [0, 100, 300, 650, 1100, 1800];
+export const LEVELS = [0, 100, 300, 650, 1100, 1800, 2700, 4000];
 export const levelOf = xp => LEVELS.filter(n => (xp ?? 0) >= n).length;
 const count = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
 const fields = ['xp', 'runs', 'distance', 'seeds', 'combo', 'daily', 'calls', 'allies', 'best'];
@@ -13,9 +13,12 @@ const goals = [
   ['allies', 3, 'Meet {n} allies'],
 ];
 
+// Levels beyond six are cosmetic. They never speed up skill recharges.
+export const trainingRank = level => Math.min(3, Math.floor(level / 2));
+
 export function training(career, id, competitive = false) {
   const record = career?.runners?.[id];
-  const rank = competitive ? 0 : Math.floor(levelOf(record?.xp) / 2);
+  const rank = competitive ? 0 : trainingRank(levelOf(record?.xp));
   return {
     discount: record?.path === 'swift' ? rank : 0,
     extra: record?.path === 'lasting' ? rank * 0.5 : 0,

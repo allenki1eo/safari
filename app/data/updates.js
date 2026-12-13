@@ -5,6 +5,15 @@
  */
 export const UPDATES = [
   {
+    id: '2026-12-mastery',
+    emoji: '✨',
+    title: 'Dress for the journey',
+    items: [
+      'Preview every outfit in Runners. Earn Bahari at level 4 and Kupatwa at level 8.',
+      'Track your progress through each park beside your skill button.',
+    ],
+  },
+  {
     id: '2026-12-treasure',
     emoji: '💎',
     title: 'Find the hidden treasure',

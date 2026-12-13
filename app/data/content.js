@@ -117,7 +117,9 @@ for (const side of Object.values(DERBY.sides)) {
 
 export const LEGENDS = [
   { id: 'dawn', name: 'Alfajiri', level: 3, line: 'Sunrise gold and indigo racing stripes.', cut: 'jersey', shirt: 0x241856, accent: 0xffbe32, pants: 0x17132d },
+  { id: 'reef', name: 'Bahari', level: 4, line: 'Turquoise kanga with coral borders and a wave print.', cut: 'kanga', shirt: 0x006a75, accent: 0xff9166, pants: 0x083c52 },
   { id: 'summit', name: 'Kilele', level: 6, line: 'A glacier-blue shuka with silver trim.', cut: 'journey', shirt: 0x144873, accent: 0xc7f9ff, pants: 0x092641 },
+  { id: 'eclipse', name: 'Kupatwa', level: 8, line: 'Midnight racing kit with gold sunbursts and luminous soles.', cut: 'jersey', shirt: 0x301345, accent: 0xffc949, pants: 0x170c2c },
 ];
 
 export const outfitId = (id) => (OUTFITS.some((o) => o.id === id) || LEGENDS.some(o => o.id === id) ? id : OUTFITS[0].id);
@@ -133,7 +135,7 @@ export function dressFor(def, outfit) {
   const legend = LEGENDS.find(o => o.id === outfit);
   if (legend) {
     const { shirt, accent, pants, cut } = legend;
-    return [{ ...def, shirt, accent, pants, shoes: accent, scarf: shirt, scarfPattern: accent, socks: accent, legendary: legend.id }, cut];
+    return [{ ...def, shirt, accent, pants, dress: undefined, shoes: accent, scarf: shirt, scarfPattern: accent, socks: accent, legendary: legend.id }, cut];
   }
   const side = OUTFITS.find((o) => o.id === outfit)?.limited;
   const kit = side && DERBY.sides[side];

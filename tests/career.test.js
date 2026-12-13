@@ -119,3 +119,29 @@ it('sends the last training choice after rapid PIN-backed saves', async () => {
     vi.unstubAllGlobals();
   }
 });
+
+it('unlocks new outfits at the exact mastery thresholds and restores them', () => {
+  for (const [id, threshold, cut] of [['reef', 650, 'kanga'], ['eclipse', 4000, 'jersey']]) {
+    const career = { runners: { juma: { xp: threshold - 1 } } };
+    expect(wearable(null, mastery(career)).some(o => o.id === id)).toBe(false);
+    const result = recordRun({ career }, { runner: 'juma', distance: 10 }, day);
+    expect(result.highest).toBe(result.previous + 1);
+    const restored = mergeCareer({}, career);
+    expect(wearable(null, mastery(restored)).some(o => o.id === id)).toBe(true);
+    const [def, shape] = dressFor({ dress: 0xffffff }, id);
+    expect(shape).toBe(cut);
+    expect(def.legendary).toBe(id);
+    expect(def.dress).toBeUndefined();
+  }
+});
+
+it('keeps advanced mastery cosmetic for both training paths', () => {
+  for (const [xp, level] of [[2699, 6], [2700, 7], [3999, 7], [4000, 8], [99000, 8]]) {
+    expect(levelOf(xp)).toBe(level);
+    const career = { runners: { zuri: { xp, path: 'swift' } } };
+    expect(training(career, 'zuri')).toEqual({ discount: 3, extra: 0 });
+    choosePath(career, 'zuri', 'lasting');
+    expect(training(career, 'zuri')).toEqual({ discount: 0, extra: 1.5 });
+    expect(training(career, 'zuri', true)).toEqual({ discount: 0, extra: 0 });
+  }
+});

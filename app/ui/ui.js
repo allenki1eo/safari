@@ -1,16 +1,16 @@
 import { openCommunity } from './community.js';
 import { careerSummary, openCareer } from './career.js';
-import { levelOf, mastery, recordRun } from '../data/career.js';
+import { LEVELS, levelOf, mastery, recordRun } from '../data/career.js';
 import { CHARGE, SKILLS, SECOND_SKILL_M, REFILL_PRICE, canRefill, refillSkill } from '../game/trail.js';
 import { comboWindow, nextCombo } from '../game/combo.js';
-import { RUNNERS, ALLIES, ALLY_IDS, UPGRADE_COSTS, INTRO, OUTFITS, outfitId, HUNT_WORDS, BOOSTS, DERBY, REFERRAL, TUTORIAL, SHOP_PACKS, MAX_REVIVES, REVIVE_COSTS, EARNED_HEARTS, derbyLive, derbyShown, wearable } from '../data/content.js';
+import { RUNNERS, ALLIES, ALLY_IDS, UPGRADE_COSTS, INTRO, OUTFITS, LEGENDS, outfitId, HUNT_WORDS, BOOSTS, DERBY, REFERRAL, TUTORIAL, SHOP_PACKS, MAX_REVIVES, REVIVE_COSTS, EARNED_HEARTS, derbyLive, derbyShown, wearable } from '../data/content.js';
 import { TIKTOK_ICON, captureInvite, fetchInviter, fetchInvites, fetchSocial, inviteLink, tiktokUrl } from './social.js';
 import { bettableSeeds, checkOrder, heartsTotal, onSaleNow, shopReady, shopReadyNow, startCheckout, syncWallet, tsh, useHeart } from './shop.js';
 import { adoptSide, fetchDerby, joinSide, km } from './derby.js';
 import { applyUpdate, markUpdateSeen, unseenUpdate, updateWaiting } from './updates.js';
 import { ago, describe, fetchInbox, markInboxRead, unreadCount } from './inbox.js';
 import { NAME_ATTRS, bindNameField, clampName } from './namefield.js';
-import { REGIONS, COUNTRIES } from '../data/regions.js';
+import { REGIONS, COUNTRIES, regionIndexAt } from '../data/regions.js';
 import {
   save, persist, ensureMissions, checkMissions, claimMissionSet, multiplier, claimDaily, dailyReward, dailyDue, hasProgress,
   collectMission, skipMission, skipCost, setBonus, missionSetReady, uncollected,
@@ -54,7 +54,13 @@ function desktopKeys(act) {
   return { lane: t('← → or A D keys'), up: t('↑, W or Space'), down: t('↓ or S') }[act] ?? '';
 }
 
+const outline = path => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 const ICON = {
+  runner: outline('M15 4a2 2 0 1 0 4 0 2 2 0 1 0-4 0M4 10l4-3 5 1 3 4h5M13 8l-4 6 6 2 2 6M9 14l-3 5H2'),
+  shop: outline('M4 8h16l1 13H3L4 8Zm4 2V6a4 4 0 0 1 8 0v4'),
+  mission: outline('M21 12a9 9 0 1 1-9-9M16 12a4 4 0 1 1-4-4M12 12l9-9M17 3v4h4'),
+  map: outline('M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17M15 5v17'),
+  inbox: outline('M3 5h18v14H3zM3 6l9 7 9-7'),
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.5"/><rect x="14" y="4" width="4" height="16" rx="1.5"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -253,8 +259,8 @@ export class UI {
           </div>
           <div class="title-actions">
             ${install.offered ? `<button class="install-pill" data-act="install" data-click aria-label="${t('Install Kimbia! on this device')}">${ICON.install}<span>${t('Install')}</span></button>` : ''}
-            <button class="icon-btn inbox-btn" data-act="inbox" data-click aria-label="${t('Inbox')}" title="${t('Inbox')}">📬<b class="count" hidden></b></button>
-            <button class="icon-btn" data-act="board" data-click aria-label="${t('Leaderboard')}" title="${t('Leaderboard')}">🏆</button>
+            <button class="icon-btn inbox-btn" data-act="inbox" data-click aria-label="${t('Inbox')}" title="${t('Inbox')}">${ICON.inbox}<b class="count" hidden></b></button>
+            <button class="icon-btn" data-act="board" data-click aria-label="${t('Leaderboard')}" title="${t('Leaderboard')}">${ICON.trophy}</button>
             <button class="icon-btn" data-act="settings" data-click aria-label="${t('Settings')}">${ICON.gear}</button>
           </div>
         </div>
@@ -270,6 +276,8 @@ export class UI {
               <strong>${t('Level {n}', { n: levelOf(save.career.runners[save.runner]?.xp) })} ›</strong>
             </button>
             <button class="career-link social-entry" data-act="community" data-click>⚡ ${t('Community')}</button></div>
+            <details class="events" ${derbyShown() ? 'open' : ''}>
+              <summary>${t('Events and rewards')} <span>${t('Invite')} +${fmt(REFERRAL.reward)} <i class="seed"></i></span></summary>
             ${derbyShown() ? this.derbyCardHtml() : `<button class="prize-ribbon" data-act="board" data-click>
               <span class="gift">🎁</span>
               <span class="what" data-daily-place>${t("Today's #1 wins {n}", { n: `<b>${fmt(PRIZES.day[0])}</b>` })}<i class="seed"></i></span>
@@ -281,6 +289,7 @@ export class UI {
               <button class="invite-chip" data-act="invite" data-click>🤝 ${t('Invite')} <b>+${fmt(REFERRAL.reward)}</b><i class="seed"></i></button>
               ${save.tiktok ? this.tiktokButtonHtml() : ''}
             </div>
+            </details>
             <div class="herd-loading" hidden><span class="label">${t('🐾 The herd is on its way…')}</span><i><b></b></i></div>
           </div>
           <div class="trail-launch">
@@ -290,15 +299,15 @@ export class UI {
               <span class="go">🗺️ ${t('Change')}</span>
             </button>
             <div class="trail-run-row">
-              <button class="btn big play-btn" data-act="play" data-click>${t('▶ RUN!')}</button>
+              <button class="btn big play-btn" data-act="play" data-click><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3 Q5 1 7 2L21 11Q23 12 21 13L7 22Q5 23 5 21Z"/></svg>${t('RUN!')}</button>
               <button class="btn ghost daily-btn" data-act="daily" data-click>☀️ ${t("Today's {n} m run", { n: fmt(DAILY_RUN_M) })}</button>
             </div>
           </div>
           <div class="nav-row">
-            <button class="nav-btn" data-act="runners" data-click><span class="ico">🧒🏾</span>${t('Runners')}${canAfford ? '<i class="badge-dot"></i>' : ''}</button>
-            <button class="nav-btn" data-act="store" data-click><span class="ico">🛍️</span>${t('Shop')}${canUpgrade ? '<i class="badge-dot"></i>' : ''}</button>
-            <button class="nav-btn" data-act="missions" data-click><span class="ico">🎯</span>${t('Missions')}${missionsReady ? '<i class="badge-dot"></i>' : ''}</button>
-            <button class="nav-btn" data-act="journey" data-click><span class="ico">🗺️</span>${t('Journey')}${(save.regionMax ?? 0) > (save.mapSeen ?? 0) ? '<i class="badge-dot"></i>' : ''}</button>
+            <button class="nav-btn" data-act="runners" data-click><span class="ico">${ICON.runner}</span>${t('Runners')}${canAfford ? '<i class="badge-dot"></i>' : ''}</button>
+            <button class="nav-btn" data-act="store" data-click><span class="ico">${ICON.shop}</span>${t('Shop')}${canUpgrade ? '<i class="badge-dot"></i>' : ''}</button>
+            <button class="nav-btn" data-act="missions" data-click><span class="ico">${ICON.mission}</span>${t('Missions')}${missionsReady ? '<i class="badge-dot"></i>' : ''}</button>
+            <button class="nav-btn" data-act="journey" data-click><span class="ico">${ICON.map}</span>${t('Journey')}${(save.regionMax ?? 0) > (save.mapSeen ?? 0) ? '<i class="badge-dot"></i>' : ''}</button>
           </div>
         </div>
       </div>`);
@@ -503,6 +512,7 @@ export class UI {
             <div class="dist">0m</div>
           </div>
         </div>
+        <div class="park-meter"><span></span><div><i></i></div></div>
         <div class="hunt" aria-label="${t('Word hunt')}"></div>
         <div class="combo">
           <div><b></b> <span>${t('combo')}</span></div>
@@ -533,6 +543,8 @@ export class UI {
     sb.classList.toggle('empty', (save.charms ?? 0) <= 0);
     this.hud = el;
     this.hudEls = {
+      park: el.querySelector('.park-meter span'),
+      progress: el.querySelector('.park-meter i'),
       score: el.querySelector('.score'),
       mult: el.querySelector('.mult'),
       seeds: el.querySelector('.seeds-chip .n'),
@@ -596,6 +608,13 @@ export class UI {
     const d = Math.floor(g.D);
     if (d !== this.last.d) {
       this.last.d = d;
+      const { index, local } = regionIndexAt(g.J);
+      const park = REGIONS[index];
+      if (index !== this.last.park) {
+        E.park.textContent = park.name;
+        this.last.park = index;
+      }
+      E.progress.style.transform = 'scaleX(' + local / park.len + ')';
       E.dist.textContent = g.finishAt
         ? t('{done} / {total} m', { done: fmt(Math.min(d, g.finishAt)), total: fmt(g.finishAt) })
         : `${fmt(d)}m`;
@@ -2225,15 +2244,22 @@ export class UI {
 
   runners() {
     this.game.toMenu('select');
+    let wardrobe = false;
+    let preview = null;
     this.selIdx = Math.max(0, RUNNERS.findIndex((r) => r.id === save.runner));
     const render = (scroll = 0) => {
       const r = RUNNERS[this.selIdx];
-      this.game.setRunner(r.id);
+      const xp = save.career.runners[r.id]?.xp ?? 0;
+      const level = levelOf(xp);
+      const target = LEVELS[level];
+      const floor = LEVELS[level - 1];
+      const highest = mastery(save.career);
+      const clothes = [...wearable(save.side), ...LEGENDS];
+      const outfit = clothes.find(o => o.id === (preview ?? save.outfit)) ?? OUTFITS[0];
+      if (this.game.runnerId !== r.id || this.game.outfitId !== outfit.id) this.game.setRunner(r.id, outfit.id);
       this.game.runner.root.rotation.y = this.game.previewAngle;
       const owned = save.owned.includes(r.id);
       const selected = save.runner === r.id;
-      const clothes = wearable(save.side, mastery(save.career));
-      const outfit = clothes.find((o) => o.id === outfitId(save.outfit)) ?? OUTFITS[0];
       const el = $(`
         <div class="screen select scrim-bottom">
           <div class="sheet-head">
@@ -2255,20 +2281,36 @@ export class UI {
             <div class="runner-info">
               <div class="runner-heading">
                 <h2 aria-live="polite">${esc(r.name)} <small>${this.selIdx + 1}/${RUNNERS.length}</small></h2>
-                <button class="runner-level" data-act="training">${t('Level {n}', { n: levelOf(save.career.runners[r.id]?.xp) })} ›</button>
+                <button class="runner-level" data-act="training">${t('Level {n}', { n: level })} ›</button>
               </div>
               <div class="role">${r.country ? `${COUNTRIES[r.country].flag} ` : ''}${esc(r.title)}</div>
-              <div class="outfit-line">${esc(outfit.line)}</div>
-              <div class="outfits ${clothes.length > 5 ? 'expanded' : ''}" role="group" aria-label="${t('Outfit')}">
-                ${clothes.map((o) => `<button type="button" class="${o.id === outfit.id ? 'on' : ''} ${o.limited ? `limited ${o.limited}` : ''}" data-outfit="${o.id}" aria-pressed="${o.id === outfit.id}" aria-label="${esc(o.name)} · ${esc(o.line)}">${esc(o.name)}</button>`).join('')}
+              <div class="xp-track"><progress max="${target ? target - floor : 1}" value="${target ? xp - floor : 1}"></progress><b>${fmt(xp)}${target ? ' / ' + fmt(target) : ' ★'} XP</b></div>
+              <div class="kit-tabs">
+                <button data-tab="runner" aria-pressed="${!wardrobe}">${t('Runner')}</button>
+                <button data-tab="outfit" aria-pressed="${wardrobe}">${t('Outfit')} · ${esc(outfit.name)}</button>
               </div>
+              <div class="closet" ${wardrobe ? '' : 'hidden'}>
+                <div class="outfits" role="group" aria-label="${t('Outfit')}">
+                  ${clothes.map(o => {
+                    const locked = o.level > highest;
+                    return `<button type="button" class="${o.id === outfit.id ? 'on' : ''}" data-outfit="${o.id}" aria-pressed="${o.id === outfit.id}">
+                      <i class="fabric ${o.id}" aria-hidden="true"></i>
+                      ${esc(o.name)}${locked ? '<small>🔒</small>' : ''}</button>`;
+                  }).join('')}
+                </div>
+                <div class="outfit-line">${outfit.level > highest ? '🔒 ' + t('Level {n}', { n: outfit.level }) + ' · ' : ''}${esc(outfit.line)}</div>
+              </div>
+              <div ${wardrobe ? 'hidden' : ''}>
               <p>${esc(r.bio)}</p>
               ${r.perk ? `<div class="perk-badge"><span class="pi">${r.perk.icon}</span><span><b>${esc(t(r.perk.name))}</b><small>${esc(t(r.perk.desc))}</small></span></div>` : ''}
               <div class="skill-detail">⚡ ${t('Runner skill')} · ${esc(skillText(r.id))}<br>${t('Two free uses per run')}</div>
+              </div>
             </div>
             <div class="select-nav">
               <button class="arrow" data-act="prev" aria-label="${t('Previous')}">‹</button>
-              ${owned
+              ${outfit.level > highest
+                ? `<button class="btn ghost" data-act="training" data-click>🔒 ${t('Level {n}', { n: outfit.level })} · ${t('Profile')} ›</button>`
+                : owned
                 ? `<button class="btn ${selected ? 'ghost' : ''}" data-act="pick" data-click ${selected ? 'disabled' : ''}>${selected ? t('✓ Selected') : t('Select')}</button>`
                 : `<button class="btn flame" data-act="buy" data-click ${save.seeds < r.cost ? 'disabled' : ''}>${t('Unlock · {cost}', { cost: fmt(r.cost) })} <span class="seed"></span></button>`}
               <button class="arrow" data-act="next" aria-label="${t('Next')}">›</button>
@@ -2328,9 +2370,22 @@ export class UI {
           persist();
           render();
         }
+        const tab = e.target.closest('[data-tab]');
+        if (tab) {
+          wardrobe = tab.dataset.tab === 'outfit';
+          preview = null;
+          return render();
+        }
         const outfitBtn = e.target.closest('[data-outfit]');
         if (outfitBtn) {
-          save.outfit = outfitId(outfitBtn.dataset.outfit);
+          const choice = clothes.find(o => o.id === outfitBtn.dataset.outfit);
+          if (!choice) return;
+          if (choice.level > highest) {
+            preview = choice.id;
+            return render(el.querySelector('.runner-info').scrollTop);
+          }
+          preview = null;
+          save.outfit = outfitId(choice.id);
           persist();
           audio.click();
           render(el.querySelector('.runner-info').scrollTop);

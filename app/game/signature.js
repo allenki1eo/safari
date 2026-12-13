@@ -46,6 +46,11 @@ export function motionLayer(style, spine, head, left, right) {
         head.rotateX(-dip * 0.7);
         left.rotateX(style.lift * swing);
         right.rotateX(-style.lift * swing);
+        // Subtle lateral thigh movement follows each hip drive.
+        const drive = style.twist * (0.14 + 0.08 * Math.cos(phase * Math.PI * 4));
+        left.rotateZ(-drive * (1 + swing));
+        right.rotateZ(drive * (1 - swing));
+        spine.rotateZ(style.lift * 0.18 * swing);
       } else if (state === 'jump') {
         const tuck = Math.sin(Math.PI * Math.min(1, elapsed / 0.77));
         spine.rotateX(tuck * style.lift);
