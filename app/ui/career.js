@@ -1,6 +1,6 @@
 import { LEGENDS, RUNNERS } from '../data/content.js';
 import { shareBadge } from './share.js';
-import { LEVELS, badges, choosePath, goalsFor, levelOf, mastery, totals } from '../data/career.js';
+import { LEVELS, badges, choosePath, goalsFor, levelOf, mastery, trainingRank, totals } from '../data/career.js';
 import { save, persist } from '../data/save.js';
 import { syncSave } from './account.js';
 import { t } from '../i18n.js';
@@ -25,7 +25,7 @@ export function careerSummary(result) {
 }
 
 function runnerPane(r, level) {
-  const tier = Math.max(1, Math.floor(level / 2));
+  const tier = Math.max(1, trainingRank(level));
   const paths = [['swift', 'Quick charge', '{n} fewer seeds', tier], ['lasting', 'Endurance', '+{n}s per timed effect', tier * 0.5]];
   return `<div class="career-stats">${stat('Runs', fmt(r.runs))}${stat('Distance', fmt(r.distance) + 'm')}${stat('Best score', fmt(r.best))}</div>
     <p>${t('Earn 1 XP per 10 m, 1 per 3 seeds and 50 for a daily finish.')}</p>

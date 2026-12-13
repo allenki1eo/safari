@@ -108,9 +108,10 @@ export class Game {
     this.buildShield();
     // A single instanced draw for the orbiting skill sparks on every runner.
     this.sparks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1),
-      new THREE.MeshBasicMaterial({ color: 0xffdb65 }), 16);
+      new THREE.MeshBasicMaterial(), 32);
     this.sparks.frustumCulled = false;
     this.sparks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.sparkTint = new THREE.Color();
     this.sparkPose = new THREE.Object3D();
     this.scene.add(this.sparks);
     this.timeScale = 1;
@@ -165,9 +166,9 @@ export class Game {
   }
 
   /* -------------------------------------------------------- characters */
-  setRunner(id) {
+  setRunner(id, previewOutfit = save.outfit) {
     const def = RUNNERS.find((r) => r.id === id) ?? RUNNERS[0];
-    const outfit = outfitId(save.outfit);
+    const outfit = outfitId(previewOutfit);
     if (this.runner) this.scene.remove(this.runner.root);
     this.runner = makeKidRunner(def, makeRunner(def, outfit), outfit);
     castShadows(this.runner.root);
@@ -349,6 +350,7 @@ export class Game {
   }
 
   start(opts = {}) {
+    if (this.runnerId !== save.runner || this.outfitId !== save.outfit) this.setRunner(save.runner);
     this.resetRun();
     this.live = !!opts.live;
     if (this.live) {
@@ -376,6 +378,7 @@ export class Game {
     this.runId = (this.runId ?? 0) + 1;
     this.state = 'running';
     this.camMode = 'run';
+    this.runner.root.rotation.y = 0;
     this.chaseT = 3.2; // Fisi's pack gives chase as the run begins
     this.introChase = true; // fanned out to the sides, so the runner stays in view
     audio.setIntensity(1);
@@ -629,8 +632,8 @@ export class Game {
       if (elapsed < 2.7 && 4 - this.previewTime >= 2.7) this.skillBurst = 1.2;
       this.updateSkillSparks(dt, 0, 0);
     } else this.sparks.visible = false;
-    const angle = preview ? this.previewAngle : 0;
-    r.root.rotation.set(0, preview ? damp(r.root.rotation.y, angle, 8, dt) : 0, 0);
+    const angle = preview ? this.previewAngle : Math.PI + 0.12;
+    r.root.rotation.set(0, preview ? damp(r.root.rotation.y, angle, 8, dt) : angle, 0);
     r.root.visible = true;
     r.update(dt, sprint ? 18 : 0, pose);
     this.placeRunnerShadow(r, pose, 0);
@@ -1789,17 +1792,26 @@ export class Game {
     const sparks = this.sparks;
     sparks.visible = !this.live && (burst > 0 || this.charge >= this.chargeLimit);
     if (!sparks.visible) return;
-    sparks.count = this.look.quality === 'high' ? 16 : 8;
-    sparks.material.color.setHex(burst ? style.color : 0xffdb65);
+    const count = this.look.quality === 'high' ? 16 : 8;
+    sparks.count = burst ? count * 2 : count;
     const pose = this.sparkPose;
     for (let i = 0; i < sparks.count; i++) {
-      const u = i / sparks.count;
-      placeSpark(pose, style.shape, u, this.time, burst);
+      // A smaller delayed glint follows each point of the runner's signature.
+      const echo = i >= count;
+      const u = (i % count) / count;
+      placeSpark(pose, style.shape, u, this.time - (echo ? 0.08 : 0), burst);
+      if (echo) {
+        pose.position.z += 0.26;
+        pose.position.y += 0.09;
+        pose.scale.multiplyScalar(0.58 * burst);
+      }
+      sparks.setColorAt(i, this.sparkTint.setHex(echo ? 0xffefbc : burst ? style.color : 0xffdb65));
       pose.position.x += x;
       pose.position.y += y;
       pose.updateMatrix();
       sparks.setMatrixAt(i, pose.matrix);
     }
+    sparks.instanceColor.needsUpdate = true;
     sparks.instanceMatrix.needsUpdate = true;
   }
 
@@ -1988,9 +2000,9 @@ export class Game {
     let k = 6;
     if (this.camMode === 'menu') {
       const s = Math.sin(this.time * 0.15);
-      tp.set(1.35 + s * 0.25, 1.6, 4.3);
+      tp.set(0.58 + s * 0.18, 1.48, 4.05);
       // on a tall phone the menu cards fill the lower half: tilt down so the runner stands above them
-      tl.set(-1.0, cam.aspect < 0.8 ? -1.1 : 1.75, -8);
+      tl.set(-1.2, cam.aspect < 0.8 ? -1.75 : 1.75, -8);
       k = 2;
     } else if (this.camMode === 'select') {
       const distance = (this.previewDistance ?? 3) * (this.previewClose ? 0.38 : this.previewTime > 0 ? 1.12 : 1);

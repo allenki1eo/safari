@@ -133,6 +133,13 @@ function wear(def, outfit) {
   if (def.legendary === 'dawn') {
     cut.shirtPat = { type: PAT.zigzag, color: def.accent, scale: 12 };
     cut.gear = ['goldshoes'];
+  } else if (def.legendary === 'reef') {
+    cut.shirtPat = { type: PAT.zigzag, color: 0x4de6ce, scale: 8 };
+    cut.skirtPat = { type: PAT.zigzag, color: def.accent, scale: 11 };
+  } else if (def.legendary === 'eclipse') {
+    cut.shirtPat = { type: PAT.stripesX, color: 0x652768, scale: 20 };
+    cut.socks = def.pants;
+    cut.gear = ['glowshoes'];
   } else if (def.legendary === 'summit') {
     cut.shukaPat = { type: PAT.diagonal, color: def.accent, scale: 14 };
     cut.gear = ['shuka', 'glowshoes'];
@@ -168,6 +175,7 @@ function dress(material, def, look, body, expression) {
       uniform vec3 uSkin, uShirt, uPants, uShoe, uSock, uShirtPC, uPantsPC, uSockPC, uVest;
       uniform vec4 uShirtPT, uCut;
       uniform vec3 uCut2, uTrim;
+      uniform float uEclipse;
       float clothMask;
     ` + PATTERN_GLSL,
     fragmentColor: /* glsl */ `
@@ -193,6 +201,13 @@ function dress(material, def, look, body, expression) {
       shirtC = mix(shirtC, mix(uPants * 0.6, uTrim, stitch), band * torso);
       float yoke = abs(vB.y - uCut2.z + 0.19 - ax*0.64);
       shirtC = mix(shirtC, uTrim, torso * step(yoke,0.009));
+      if (uEclipse > 0.5 && torso > 0.5) {
+        vec2 uv = vec2(vB.x, vB.y - uCut2.z + 0.24);
+        float radius = length(uv);
+        float rays = 0.5 + 0.5 * cos(12.0 * atan(uv.y, uv.x));
+        float corona = smoothstep(0.049, 0.056, radius) * (1.0 - smoothstep(0.078, 0.086, radius - 0.038 * rays));
+        shirtC = mix(shirtC, uTrim * 1.8, corona);
+      }
       vec3 pantsC = mix(uPants, uPantsPC, patternMask(vB * uCut2.y, uShirtPT.w));
       pantsC = mix(pantsC, uTrim, step(abs(vB.y-uCut.w-0.023), 0.008));
       vec3 sockC = mix(uSock, uSockPC, patternMask(vB * 12.0, 2.0) * step(0.5, uCut2.x));
@@ -211,6 +226,7 @@ function dress(material, def, look, body, expression) {
   const sleeveX = body.shoulder + (body.wrist - body.shoulder) * look.sleeve;
   const hemY = look.hem >= 2 ? 0.12 : body.waist - (body.waist - body.knee - 0.04) * look.hem - 0.04;
   const uniforms = {
+    uEclipse: { value: Number(def.legendary === 'eclipse') },
     uExpression: expression,
     uEyeY: { value: look.body === 'female' ? 1.656 : 1.698 },
     uTrim: { value: new THREE.Color(def.accent).lerp(new THREE.Color(0xffdf92), 0.42) },
@@ -235,6 +251,13 @@ function dress(material, def, look, body, expression) {
     Object.assign(shader.uniforms, uniforms);
     // fabric hides the body's muscle detail and is matte
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <opaque_fragment>', `
+        // A warm edge light separates the silhouette from dark forest and dusk.
+        outgoingLight += diffuseColor.rgb * (0.18 - 0.1 * clothMask);
+        float rim = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+        outgoingLight += mix(vec3(1.0, 0.63, 0.38), uTrim, clothMask * 0.5)
+          * rim * rim * (0.13 + 0.32 * max(normal.y, 0.0));
+        #include <opaque_fragment>`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, clothMask * 0.8));')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.62, 0.88, clothMask);');
   };

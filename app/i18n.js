@@ -713,6 +713,11 @@ const SW = {
   'Start runs here': 'Anzia hapa',
   'The Journey': 'Safari',
   // runners
+  'Dress for the journey': 'Vaa kwa ajili ya safari',
+  'Preview every outfit in Runners. Earn Bahari at level 4 and Kupatwa at level 8.': 'Jaribu kila vazi kwenye menyu ya Wakimbiaji. Pata Bahari katika ngazi ya 4 na Kupatwa katika ngazi ya 8.',
+  'Track your progress through each park beside your skill button.': 'Fuatilia safari yako katika kila hifadhi kando ya kitufe cha uwezo wako.',
+  'RUN!': 'KIMBIA!',
+  'Events and rewards': 'Matukio na zawadi',
   Outfit: 'Mavazi',
   '✓ Selected': '✓ Umechagua',
   Select: 'Chagua',
@@ -802,6 +807,8 @@ const DATA = {
   },
   outfits: {
     dawn: { line: 'Jezi ya rangi ya dhahabu na nili.' },
+    reef: { line: 'Kanga ya kijani bahari yenye mawimbi na ukingo wa rangi ya matumbawe.' },
+    eclipse: { line: 'Jezi ya zambarau iliyokolea yenye jua la dhahabu na viatu vinavyong’aa.' },
     summit: { line: 'Shuka la samawati lenye mapambo ya fedha.' },
     kit: { name: 'Jezi ya mbio', line: 'Fulana ya mbio, kaptula fupi na viatu vyepesi.' },
     jersey: { name: 'Jezi', line: 'Jezi ya mpira yenye mistari, soksi na buti.' },
